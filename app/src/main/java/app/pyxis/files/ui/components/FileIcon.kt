@@ -95,7 +95,8 @@ fun FileIcon(item: FileItem, size: Dp, modifier: Modifier = Modifier, thumbnails
     val type = item.type
     val tint = type.color()
     val shape = MaterialTheme.shapes.small
-    val thumb by produceThumbnail(item, enabled = thumbnails)
+    val thumbItem = item.cover ?: item
+    val thumb by produceThumbnail(thumbItem, enabled = thumbnails)
     Box(
         modifier
             .size(size)
@@ -105,8 +106,15 @@ fun FileIcon(item: FileItem, size: Dp, modifier: Modifier = Modifier, thumbnails
     ) {
         val bmp = thumb
         if (bmp != null) {
-            Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (type == FileType.APK) ContentScale.Fit else ContentScale.Crop)
-            if (type == FileType.VIDEO) {
+            Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (thumbItem.type == FileType.APK) ContentScale.Fit else ContentScale.Crop)
+            if (item.cover != null) {
+                Icon(
+                    Icons.Rounded.Folder, null, tint = Color.White,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(size * 0.06f).size(size * 0.3f)
+                        .background(Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(size * 0.08f))
+                        .padding(size * 0.04f),
+                )
+            } else if (type == FileType.VIDEO) {
                 Icon(
                     Icons.Rounded.PlayCircle, null, tint = Color.White,
                     modifier = Modifier.align(Alignment.Center).size(size * 0.4f)

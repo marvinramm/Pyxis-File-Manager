@@ -20,18 +20,33 @@ class PyxisApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Graph.init(this)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_TRANSFERS, getString(R.string.channel_transfers), NotificationManager.IMPORTANCE_LOW)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.deleteNotificationChannel("transfers") // old low-importance channel (no status bar icon)
+        // Default importance so progress shows in the status bar; sound and vibration off.
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_TRANSFERS, getString(R.string.channel_transfers), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_DONE, getString(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+            }
         )
         // Files opened from network shares are cached temporarily; drop anything older than a day.
         Thread {
             val cutoff = System.currentTimeMillis() - 24 * 3600_000L
             File(cacheDir, "open").walkBottomUp().forEach { if (it.lastModified() < cutoff) it.delete() }
+            runCatching { app.pyxis.files.core.Trash.purgeExpired() }
         }.start()
     }
 
     companion object {
-        const val CHANNEL_TRANSFERS = "transfers"
+        const val CHANNEL_TRANSFERS = "transfer_progress"
+        const val CHANNEL_DONE = "transfer_done"
     }
 }
 

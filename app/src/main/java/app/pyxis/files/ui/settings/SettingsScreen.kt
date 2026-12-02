@@ -153,6 +153,9 @@ fun SettingsScreen() {
                     SwitchRow(stringResource(R.string.show_hidden_files), null, s.showHidden) { v -> set { it.copy(showHidden = v) } }
                     SwitchRow(stringResource(R.string.folders_first), null, s.sort.foldersFirst) { v -> set { it.copy(sort = it.sort.copy(foldersFirst = v)) } }
                     SwitchRow(stringResource(R.string.confirm_delete), null, s.confirmDelete) { v -> set { it.copy(confirmDelete = v) } }
+                    SwitchRow(stringResource(R.string.use_trash), stringResource(R.string.use_trash_hint, app.pyxis.files.core.Trash.RETENTION_DAYS), s.useTrash) { v ->
+                        set { it.copy(useTrash = v) }
+                    }
                     SwitchRow(stringResource(R.string.internal_viewer), stringResource(R.string.internal_viewer_hint), s.imagesInternal) { v -> set { it.copy(imagesInternal = v) } }
                 }
             }

@@ -215,6 +215,28 @@ class ScreenshotRenderer {
     }
 
     @Test
+    fun analyzer() {
+        val root = File(Environment.getExternalStorageDirectory(), "analyzer-demo").apply { deleteRecursively(); mkdirs() }
+        fun sparse(path: String, size: Long) {
+            val f = File(root, path); f.parentFile!!.mkdirs()
+            java.io.RandomAccessFile(f, "rw").use { it.setLength(size) }
+        }
+        val gb = 1L shl 30
+        val mb = 1L shl 20
+        sparse("DCIM/Camera/VID_20261124.mp4", 9 * gb); sparse("DCIM/Camera/VID_20261102.mp4", 6 * gb)
+        repeat(40) { sparse("DCIM/Camera/IMG_${2000 + it}.jpg", 330 * mb) }
+        sparse("Movies/Northern Lights (4K).mkv", 4 * gb + 400 * mb); sparse("Movies/Road Trip.mp4", 2 * gb)
+        repeat(30) { sparse("Music/Album $it.flac", 210 * mb) }
+        sparse("Download/phone-backup-2026-11.zip", 3 * gb); sparse("Download/Tax return 2025.pdf", 52 * mb)
+        repeat(12) { sparse("Pictures/Screenshots/Screenshot_$it.png", 6 * mb) }
+        sparse("Documents/Projects/Report.pdf", 80 * mb); sparse("Android/media/com.whatsapp/Media/video.mp4", 2 * gb + 300 * mb)
+        sparse("Download/Pyxis-1.0.0.apk", 3 * mb)
+        val vol = Volume("Internal storage", root.absolutePath, free = 61 * gb, total = 238 * gb, primary = true)
+        val state = app.pyxis.files.ui.analyzer.AnalyzerState(vol)
+        shoot("analyzer", base.copy(accent = 0xFF4F46E5)) { app.pyxis.files.ui.analyzer.AnalyzerScreen(state) }
+    }
+
+    @Test
     fun settings() {
         shoot("settings", base.copy(themeMode = ThemeMode.DARK, accent = 0xFFEA580C, pureBlack = true)) { SettingsScreen() }
     }

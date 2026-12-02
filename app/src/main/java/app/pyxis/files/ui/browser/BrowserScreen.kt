@@ -50,9 +50,13 @@ import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
@@ -122,7 +126,7 @@ import app.pyxis.files.ui.FileActions
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.LocalSnackbar
 import app.pyxis.files.ui.Screen
-import app.pyxis.files.ui.components.ConfirmDialog
+import app.pyxis.files.ui.components.DeleteDialog
 import app.pyxis.files.ui.components.ConflictDialog
 import app.pyxis.files.ui.components.FileIcon
 import app.pyxis.files.ui.components.NameDialog
@@ -135,8 +139,9 @@ import java.util.Date
 
 private sealed interface BrowserDialog {
     data object NewFolder : BrowserDialog
+    data object NewFile : BrowserDialog
     data class Rename(val item: FileItem) : BrowserDialog
-    data class Delete(val items: List<FileItem>) : BrowserDialog
+    data class Delete(val items: List<FileItem>, val permanent: Boolean = false) : BrowserDialog
     data class Compress(val items: List<FileItem>) : BrowserDialog
     data class Conflict(val count: Int, val items: List<FileItem>, val move: Boolean) : BrowserDialog
     data class Properties(val items: List<FileItem>) : BrowserDialog
@@ -165,6 +170,7 @@ fun BrowserScreen(state: BrowserState) {
     BackHandler { if (!state.back()) nav.pop() }
 
     val title = when {
+        state.category != null && state.folderFilter != null -> state.folderFilter!!.substringAfterLast('/')
         state.category != null -> categoryLabel(state.category)
         location == null -> ""
         location.isSmb && state.root == location -> Graph.servers.get(location.smbServerId!!)?.displayName ?: location.name
@@ -175,6 +181,7 @@ fun BrowserScreen(state: BrowserState) {
     fun openItem(item: FileItem) {
         when {
             item.isDirectory && state.category == null -> state.open(item.location)
+            item.isDirectory && item.cover != null -> state.openGroup(item.location.path)
             item.isDirectory -> nav.openFolder(item.location)
             item.type == FileType.IMAGE && settings.imagesInternal -> {
                 val images = visible.filter { it.type == FileType.IMAGE }
@@ -202,7 +209,7 @@ fun BrowserScreen(state: BrowserState) {
     }
 
     fun paste() {
-        val dest = location ?: return
+        val dest = state.pasteTarget ?: return
         val items = clipboard.items
         val names = state.items.map { it.name.lowercase() }.toSet()
         val conflicts = items.count { it.name.lowercase() in names && it.location.parent != dest }
@@ -253,7 +260,7 @@ fun BrowserScreen(state: BrowserState) {
                             }
                             SortMenu()
                             TransfersButton()
-                            OverflowMenu(state, onNewFolder = { dialog = BrowserDialog.NewFolder }, onProperties = {
+                            OverflowMenu(state, onNewFolder = { dialog = BrowserDialog.NewFolder }, onNewFile = { dialog = BrowserDialog.NewFile }, onProperties = {
                                 location?.let { loc -> scope.launch { Graph.source(loc).stat(loc.path)?.let { dialog = BrowserDialog.Properties(listOf(it)) } } }
                             })
                         },
@@ -313,16 +320,29 @@ fun BrowserScreen(state: BrowserState) {
                         Graph.settings.toggleBookmark(item.location, item.name)
                         state.selection.clear()
                     },
+                    onDeletePermanent = { dialog = BrowserDialog.Delete(state.selection.toList(), permanent = true) },
+                    onCopyPath = {
+                        val text = state.selection.joinToString("\n") { item ->
+                            if (item.location.isSmb) {
+                                val host = Graph.servers.get(item.location.smbServerId!!)?.host ?: ""
+                                "smb://$host${item.location.path}"
+                            } else item.location.path
+                        }
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("path", text))
+                        state.selection.clear()
+                        scope.launch { snackbar.showSnackbar(context.getString(R.string.path_copied)) }
+                    },
                 )
             }
-            AnimatedVisibility(!state.selecting && !clipboard.isEmpty && location != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-                PasteBar(onPaste = { paste() }, onCancel = { clipboard.clear() })
+            AnimatedVisibility(!state.selecting && !clipboard.isEmpty, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+                PasteBar(canPaste = state.pasteTarget != null, onPaste = { paste() }, onCancel = { clipboard.clear() })
             }
         },
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = false,
-            onRefresh = { state.refresh() },
+            isRefreshing = state.refreshing,
+            onRefresh = { state.pullRefresh() },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
@@ -342,8 +362,8 @@ fun BrowserScreen(state: BrowserState) {
                     items(visible, key = { it.location.encode() }) { item ->
                         GridCell(
                             item, selected = item in state.selection, selecting = state.selecting,
-                            onClick = { if (state.selecting) state.toggle(item) else openItem(item) },
-                            onLongClick = { state.toggle(item) },
+                            onClick = { if (state.selecting && item.cover == null) state.toggle(item) else openItem(item) },
+                            onLongClick = { if (item.cover == null) state.toggle(item) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -357,9 +377,9 @@ fun BrowserScreen(state: BrowserState) {
                         FileRow(
                             item, selected = item in state.selection, selecting = state.selecting,
                             compact = settings.density == Density.COMPACT,
-                            showPath = state.category != null || state.deepResults != null,
-                            onClick = { if (state.selecting) state.toggle(item) else openItem(item) },
-                            onLongClick = { state.toggle(item) },
+                            showPath = (state.category != null && state.folderFilter == null && item.cover == null) || state.deepResults != null,
+                            onClick = { if (state.selecting && item.cover == null) state.toggle(item) else openItem(item) },
+                            onLongClick = { if (item.cover == null) state.toggle(item) },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -381,6 +401,20 @@ fun BrowserScreen(state: BrowserState) {
                     .onFailure { snackbar.showSnackbar(it.message ?: "Error") }
             }
         }
+        BrowserDialog.NewFile -> NameDialog(
+            stringResource(R.string.new_file), "notes.txt", stringResource(R.string.create), { dialog = null }
+        ) { name ->
+            dialog = null
+            val loc = location ?: return@NameDialog
+            scope.launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val f = java.io.File(loc.child(name).path)
+                        if (!f.createNewFile()) throw app.pyxis.files.core.FileOperationException(context.getString(R.string.already_exists, name))
+                    }
+                }.onSuccess { state.refresh(silent = true) }.onFailure { snackbar.showSnackbar(it.message ?: "Error") }
+            }
+        }
         is BrowserDialog.Rename -> NameDialog(
             stringResource(R.string.rename), d.item.name, stringResource(R.string.rename), { dialog = null }
         ) { name ->
@@ -393,14 +427,8 @@ fun BrowserScreen(state: BrowserState) {
                     .onFailure { snackbar.showSnackbar(it.message ?: "Error") }
             }
         }
-        is BrowserDialog.Delete -> ConfirmDialog(
-            title = stringResource(R.string.delete_title),
-            text = if (d.items.size == 1) stringResource(R.string.delete_one, d.items[0].name)
-            else pluralStringResource(R.plurals.delete_many, d.items.size, d.items.size),
-            confirm = stringResource(R.string.delete),
-            onDismiss = { dialog = null },
-        ) {
-            Graph.transfers.delete(d.items)
+        is BrowserDialog.Delete -> DeleteDialog(d.items, d.permanent, onDismiss = { dialog = null }) { permanent ->
+            Graph.transfers.delete(d.items, permanent)
             state.selection.clear()
             dialog = null
         }
@@ -424,7 +452,11 @@ fun BrowserScreen(state: BrowserState) {
 @Composable
 private fun subtitle(state: BrowserState): String? {
     val loc = state.location
-    if (state.category != null) return pluralStringResource(R.plurals.item_count, state.items.size, state.items.size)
+    if (state.category != null) {
+        val n = state.folderFilter?.let { f -> state.items.count { it.location.parent?.path == f } } ?: state.items.size
+        val count = pluralStringResource(R.plurals.item_count, n, n)
+        return if (state.folderFilter != null) categoryLabel(state.category) + " · " + count else count
+    }
     if (loc == null) return null
     val space = state.space
     val count = pluralStringResource(R.plurals.item_count, state.items.size, state.items.size)
@@ -536,7 +568,7 @@ private fun SortMenu() {
 }
 
 @Composable
-private fun OverflowMenu(state: BrowserState, onNewFolder: () -> Unit, onProperties: () -> Unit) {
+private fun OverflowMenu(state: BrowserState, onNewFolder: () -> Unit, onNewFile: () -> Unit, onProperties: () -> Unit) {
     val settings by Graph.settings.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val loc = state.location
@@ -547,6 +579,16 @@ private fun OverflowMenu(state: BrowserState, onNewFolder: () -> Unit, onPropert
                 text = { Text(stringResource(R.string.new_folder)) },
                 leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null) },
                 onClick = { open = false; onNewFolder() },
+            )
+            if (loc != null && !loc.isSmb) DropdownMenuItem(
+                text = { Text(stringResource(R.string.new_file)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.NoteAdd, null) },
+                onClick = { open = false; onNewFile() },
+            )
+            if (state.category != null && state.category in BrowserState.groupable && state.folderFilter == null) DropdownMenuItem(
+                text = { Text(stringResource(if (state.byFolder) R.string.show_all_files else R.string.group_by_folder)) },
+                leadingIcon = { Icon(if (state.byFolder) Icons.Rounded.ViewList else Icons.Rounded.FolderCopy, null) },
+                onClick = { open = false; state.byFolder = !state.byFolder },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(if (settings.showHidden) R.string.hide_hidden else R.string.show_hidden)) },
@@ -581,6 +623,7 @@ private fun SelectionBar(
     onCopy: () -> Unit, onCut: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit,
     onRename: () -> Unit, onCompress: () -> Unit, onExtract: () -> Unit, onProperties: () -> Unit,
     onOpenWith: () -> Unit, onShowInFolder: () -> Unit, onBookmark: () -> Unit,
+    onDeletePermanent: () -> Unit, onCopyPath: () -> Unit,
 ) {
     val single = state.selection.singleOrNull()
     val anyShare = state.selection.any { it.isShare }
@@ -618,6 +661,14 @@ private fun SelectionBar(
                     text = { Text(stringResource(R.string.add_bookmark)) }, leadingIcon = { Icon(Icons.Rounded.BookmarkBorder, null) },
                     onClick = { more = false; onBookmark() },
                 )
+                if (!anyShare && Graph.transfers.willTrash(state.selection.toList())) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete_permanently)) }, leadingIcon = { Icon(Icons.Rounded.DeleteForever, null) },
+                    onClick = { more = false; onDeletePermanent() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.copy_path)) }, leadingIcon = { Icon(Icons.Rounded.Link, null) },
+                    onClick = { more = false; onCopyPath() },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.properties)) }, leadingIcon = { Icon(Icons.Rounded.Info, null) },
                     onClick = { more = false; onProperties() },
@@ -643,7 +694,7 @@ private fun BarAction(
 }
 
 @Composable
-private fun PasteBar(onPaste: () -> Unit, onCancel: () -> Unit) {
+private fun PasteBar(canPaste: Boolean, onPaste: () -> Unit, onCancel: () -> Unit) {
     val clipboard = Graph.clipboard
     Surface(color = MaterialTheme.colorScheme.primaryContainer, tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -652,13 +703,18 @@ private fun PasteBar(onPaste: () -> Unit, onCancel: () -> Unit) {
         ) {
             Icon(if (clipboard.cut) Icons.Rounded.ContentCut else Icons.Rounded.ContentCopy, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             Spacer(Modifier.width(12.dp))
-            Text(
-                pluralStringResource(if (clipboard.cut) R.plurals.clip_cut else R.plurals.clip_copied, clipboard.items.size, clipboard.items.size),
-                color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    pluralStringResource(if (clipboard.cut) R.plurals.clip_cut else R.plurals.clip_copied, clipboard.items.size, clipboard.items.size),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!canPaste) Text(
+                    stringResource(R.string.paste_open_folder), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            FilledTonalButton(onClick = onPaste) {
+            if (canPaste) FilledTonalButton(onClick = onPaste) {
                 Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(if (clipboard.cut) R.string.move_here else R.string.paste_here))
@@ -673,7 +729,10 @@ private val dateFormat: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIU
 fun itemSubtitle(item: FileItem, showPath: Boolean = false): String {
     val parts = mutableListOf<String>()
     if (item.isShare) parts += stringResource(R.string.network_share)
-    else if (item.isDirectory) { if (item.childCount >= 0) parts += pluralStringResource(R.plurals.item_count, item.childCount, item.childCount) }
+    else if (item.isDirectory) {
+        if (item.childCount >= 0) parts += pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
+        if (item.cover != null) parts += Format.size(item.size)
+    }
     else parts += Format.size(item.size)
     if (item.lastModified > 0) parts += dateFormat.format(Date(item.lastModified))
     if (showPath) parts += item.location.parent?.path?.substringAfterLast("/0/")?.ifEmpty { "/" } ?: ""

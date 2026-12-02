@@ -30,6 +30,8 @@ data class AppSettings(
     val showHidden: Boolean = false,
     val sort: SortOrder = SortOrder(),
     val confirmDelete: Boolean = true,
+    /** Local deletes go to the trash (restorable for 30 days). */
+    val useTrash: Boolean = true,
     val imagesInternal: Boolean = true,
     val smbThumbnails: Boolean = true,
     /** Parallel SMB read/write requests per file (pipeline depth). */
@@ -80,6 +82,7 @@ class Settings(context: Context) {
                 foldersFirst = prefs.getBoolean("foldersFirst", true),
             ),
             confirmDelete = prefs.getBoolean("confirmDelete", d.confirmDelete),
+            useTrash = prefs.getBoolean("useTrash", d.useTrash),
             imagesInternal = prefs.getBoolean("imagesInternal", d.imagesInternal),
             smbThumbnails = prefs.getBoolean("smbThumbnails", d.smbThumbnails),
             smbPipeline = prefs.getInt("smbPipeline", d.smbPipeline),
@@ -112,6 +115,7 @@ class Settings(context: Context) {
             .putBoolean("sortAsc", s.sort.ascending)
             .putBoolean("foldersFirst", s.sort.foldersFirst)
             .putBoolean("confirmDelete", s.confirmDelete)
+            .putBoolean("useTrash", s.useTrash)
             .putBoolean("imagesInternal", s.imagesInternal)
             .putBoolean("smbThumbnails", s.smbThumbnails)
             .putInt("smbPipeline", s.smbPipeline)

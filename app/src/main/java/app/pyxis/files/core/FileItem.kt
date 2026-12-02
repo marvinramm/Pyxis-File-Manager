@@ -58,6 +58,8 @@ data class FileItem(
     val childCount: Int = -1,
     /** True for SMB shares (top level of a server). */
     val isShare: Boolean = false,
+    /** For folder groups in category views: a file whose thumbnail represents the folder. */
+    val cover: FileItem? = null,
 ) {
     val extension: String
         get() = if (isDirectory) "" else name.substringAfterLast('.', "").lowercase()

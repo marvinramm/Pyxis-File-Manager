@@ -40,6 +40,18 @@ class BrowserState private constructor(initial: Location?, val category: Categor
         private set
     var space by mutableStateOf<Pair<Long, Long>?>(null)
         private set
+    /** True while a pull-to-refresh is running (drives the spinner). */
+    var refreshing by mutableStateOf(false)
+        private set
+
+    /** Category views first show the folders that contain matching files (like albums). */
+    var byFolder by mutableStateOf(category != null && category in groupable)
+    /** Folder opened inside a category view (absolute path), or null for the folder overview. */
+    var folderFilter by mutableStateOf<String?>(null)
+        private set
+
+    /** Where "Paste" puts files: the current folder, or the folder opened inside a category. */
+    val pasteTarget: Location? get() = location ?: folderFilter?.let { Location.local(it) }
 
     val selection = mutableStateListOf<FileItem>()
     val selecting by derivedStateOf { selection.isNotEmpty() }
@@ -55,7 +67,7 @@ class BrowserState private constructor(initial: Location?, val category: Categor
 
     private val listStates = HashMap<String, LazyListState>()
     private val gridStates = HashMap<String, LazyGridState>()
-    private fun key() = location?.encode() ?: ("cat:" + category?.name)
+    private fun key() = location?.encode() ?: ("cat:" + category?.name + ":" + folderFilter)
     fun listState(): LazyListState = listStates.getOrPut(key()) { LazyListState() }
     fun gridState(): LazyGridState = gridStates.getOrPut(key()) { LazyGridState() }
 
@@ -63,11 +75,39 @@ class BrowserState private constructor(initial: Location?, val category: Categor
     fun visibleItems(showHidden: Boolean, sort: app.pyxis.files.core.SortOrder): List<FileItem> {
         deepResults?.let { return it }
         val q = query.trim()
-        return items.asSequence()
+        if (category != null && byFolder && folderFilter == null && q.isEmpty()) return folderGroups(sort)
+        val source = if (folderFilter != null) items.filter { it.location.parent?.path == folderFilter } else items
+        return source.asSequence()
             .filter { showHidden || !it.isHidden || category != null }
             .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
             .toList()
             .let { if (category != null && sort == app.pyxis.files.core.SortOrder()) it else it.sortedWith(sort) }
+    }
+
+    /** Groups category results by their parent folder, newest folder first (or by the chosen order). */
+    private fun folderGroups(sort: app.pyxis.files.core.SortOrder): List<FileItem> {
+        val groups = items.groupBy { it.location.parent?.path ?: "/" }.map { (path, files) ->
+            FileItem(
+                location = Location.local(path),
+                name = path.substringAfterLast('/').ifEmpty { "/" },
+                isDirectory = true,
+                size = files.sumOf { it.size },
+                lastModified = files.maxOf { it.lastModified },
+                isHidden = false,
+                childCount = files.size,
+                cover = files.maxByOrNull { it.lastModified },
+            )
+        }
+        return when (sort.by) {
+            app.pyxis.files.core.SortBy.NAME -> groups.sortedWith(sort)
+            app.pyxis.files.core.SortBy.SIZE -> groups.sortedByDescending { it.size }.let { if (sort.ascending) it.reversed() else it }
+            else -> groups.sortedByDescending { it.lastModified }
+        }
+    }
+
+    fun openGroup(path: String) {
+        selection.clear()
+        folderFilter = path
     }
 
     val isNetwork: Boolean get() = location?.isSmb == true
@@ -81,6 +121,12 @@ class BrowserState private constructor(initial: Location?, val category: Categor
 
     init {
         refresh()
+    }
+
+    /** Pull-to-refresh: shows the spinner until the new listing is there. */
+    fun pullRefresh() {
+        refreshing = true
+        refresh(silent = true)
     }
 
     fun refresh(silent: Boolean = false) {
@@ -100,6 +146,7 @@ class BrowserState private constructor(initial: Location?, val category: Categor
                 error = e.message ?: e.javaClass.simpleName
             } finally {
                 loading = false
+                refreshing = false
             }
         }
     }
@@ -130,6 +177,7 @@ class BrowserState private constructor(initial: Location?, val category: Categor
         when {
             selection.isNotEmpty() -> selection.clear()
             searchOpen -> clearSearch()
+            folderFilter != null -> folderFilter = null
             history.isNotEmpty() -> navigateTo(history.removeLast())
             else -> {
                 val loc = location ?: return false
@@ -203,6 +251,8 @@ class BrowserState private constructor(initial: Location?, val category: Categor
     companion object {
         fun forFolder(location: Location) = BrowserState(location, null)
         fun forCategory(category: Category) = BrowserState(null, category)
+
+        val groupable = setOf(Category.IMAGES, Category.VIDEOS, Category.AUDIO, Category.DOCUMENTS, Category.APKS, Category.ARCHIVES)
 
         @Volatile
         internal var volumePaths: List<String>? = null

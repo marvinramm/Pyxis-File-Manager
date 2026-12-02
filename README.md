@@ -42,15 +42,17 @@
 
 <table>
   <tr>
-    <td align="center" width="20%"><img src="docs/screenshots/home.png" width="180" alt="Home screen with storage breakdown, categories and saved network shares"></td>
-    <td align="center" width="20%"><img src="docs/screenshots/network.png" width="180" alt="Browsing an SMB share on a NAS"></td>
-    <td align="center" width="20%"><img src="docs/screenshots/gallery.png" width="180" alt="Grid view with image thumbnails in dark mode"></td>
-    <td align="center" width="20%"><img src="docs/screenshots/transfers.png" width="180" alt="Transfers with live speed and remaining time"></td>
-    <td align="center" width="20%"><img src="docs/screenshots/settings.png" width="180" alt="Settings with theme, accent color and pure black mode"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/home.png" width="150" alt="Home screen with storage breakdown, categories and saved network shares"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/network.png" width="150" alt="Browsing an SMB share on a NAS"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/analyzer.png" width="150" alt="Storage analysis with exact usage per type and folder"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/gallery.png" width="150" alt="Grid view with image thumbnails in dark mode"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/transfers.png" width="150" alt="Transfers with live speed and remaining time"></td>
+    <td align="center" width="16%"><img src="docs/screenshots/settings.png" width="150" alt="Settings with theme, accent color and pure black mode"></td>
   </tr>
   <tr>
     <td align="center"><b>Home</b><br>Storage, categories, servers</td>
     <td align="center"><b>Network share</b><br>Browse your NAS like local files</td>
+    <td align="center"><b>Storage analysis</b><br>Exactly where space goes</td>
     <td align="center"><b>Grid & dark mode</b><br>Thumbnails, violet accent</td>
     <td align="center"><b>Transfers</b><br>Live speed and ETA</td>
     <td align="center"><b>Design settings</b><br>Pure black, any accent color</td>
@@ -62,14 +64,17 @@
 ## Features
 
 **Local files**
-- 📊 **Storage overview** with a breakdown into images, videos, audio, documents and other files, plus SD cards and USB drives.
-- 🗂️ **Categories**: images, videos, audio, documents, downloads, apps (APKs), archives and large files, powered by Android's media index, so they open instantly.
-- 🕘 **Recent files** on the home screen, **bookmarks** for your favorite folders (local or network).
+- 📊 **Storage overview** on the home screen, plus SD cards and USB drives. Tap it for the **storage analysis**.
+- 🔬 **Storage analysis**: exact usage per file type, a drill-down of all folders sorted by size, the 100 largest files, and a **duplicate finder** (content-verified with SHA-256) that shows how much space you can free.
+- 🗑️ **Trash**: deleted local files can be restored for 30 days, then they're removed automatically. *Delete permanently* is always one tap away.
+- 🗂️ **Categories**: images, videos, audio, documents, apps (APKs), archives, large and recent files. Images, videos & co. are **grouped by folder** like albums (switchable to a flat list).
+- ⚡ **Quick access** to phone storage, Downloads, Camera and Trash; **bookmarks** for your favorite folders (local or network).
 - ✂️ **Copy, move, rename, delete, share, "open with"**, multi-select, select all, conflict handling (*keep both*, *replace*, *skip*).
 - 🗜️ **ZIP** compress and extract (with zip-slip protection).
 - 🔎 **Search**: live filter in the current folder, or a recursive search through all subfolders, including on network shares.
 - 🖼️ **Thumbnails** for images, videos, album art and APK icons, and a **built-in image viewer** with pinch-to-zoom and swipe.
-- 📋 **Properties** with recursive folder size and file count.
+- 📋 **Properties** with recursive folder size, file count and **checksums** (MD5, SHA-1, SHA-256).
+- 🔗 **Copy path**, **new folder**, **new text file**.
 - ↕️ Sort by name (natural order: *file2* before *file10*), date, size or type; folders first; hidden files on/off.
 
 **Network shares (SMB 2 / 3)**
@@ -84,7 +89,7 @@
 **Modern & light**
 - 🎨 Material 3 with **dynamic color**, **any accent color**, light/dark/system, **pure black** for OLED, three corner styles, two list densities, list or grid. See [Customizing the design](#customizing-the-design).
 - 📦 **About 3 MB** APK: no ads, no trackers, no analytics, no Google Play Services.
-- 🔔 Transfers keep running in the background with a progress notification (speed, size, *Cancel all*).
+- 🔔 Transfers keep running in the background. The **status bar notification** shows progress, **live speed** and remaining time (*Cancel all* included), and a short summary when a transfer is done.
 
 ## Why it's fast
 
@@ -129,7 +134,7 @@ Requires **Android 8.0 or newer**.
 ## Getting started
 
 1. **Open Pyxis** and tap **Grant access**. Android shows the *All files access* screen; switch it on for Pyxis. (Android 10 and older ask for the storage permission instead.)
-2. The home screen shows your storage, categories and network section. Tap the storage card to browse all files.
+2. The home screen shows your storage, quick access, categories and network section. **Phone storage** opens your main folder; tapping the storage card opens the **storage analysis**.
 3. **Long-press** a file to select it. The bottom bar offers copy, move, share, delete and more.
 4. After **Copy** or **Move**, open the destination folder and tap **Paste** / **Move here** in the bar at the bottom.
 5. Running transfers appear behind the ⇅ icon in the toolbar.

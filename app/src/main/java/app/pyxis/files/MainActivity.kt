@@ -119,6 +119,21 @@ fun AppRoot(navigator: Navigator) {
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
     }
+    // Ask for the notification permission when the first transfer starts, so progress and speed
+    // show up in the status bar (Android 13+).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        val jobs by Graph.transfers.jobs.collectAsState()
+        var asked by remember { mutableStateOf(false) }
+        LaunchedEffect(jobs.size) {
+            if (jobs.isNotEmpty() && !asked &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                asked = true
+                notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
     CompositionLocalProvider(LocalNavigator provides navigator, LocalSnackbar provides snackbar) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box {
@@ -139,6 +154,8 @@ fun AppRoot(navigator: Navigator) {
                         Screen.Settings -> SettingsScreen()
                         is Screen.Browser -> BrowserScreen(screen.state)
                         is Screen.Viewer -> ImageViewer(screen.images, screen.start)
+                        Screen.Trash -> app.pyxis.files.ui.trash.TrashScreen()
+                        is Screen.Analyzer -> app.pyxis.files.ui.analyzer.AnalyzerScreen(screen.state)
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())

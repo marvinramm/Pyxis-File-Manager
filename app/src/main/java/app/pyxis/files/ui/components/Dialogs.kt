@@ -87,6 +87,35 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () ->
     )
 }
 
+/** Delete confirmation: "Move to trash" for local files (with a permanent option), permanent otherwise. */
+@Composable
+fun DeleteDialog(items: List<FileItem>, forcePermanent: Boolean, onDismiss: () -> Unit, onDelete: (permanent: Boolean) -> Unit) {
+    val trash = !forcePermanent && Graph.transfers.willTrash(items)
+    val res = Graph.app.resources
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (trash) R.string.trash_title else R.string.delete_title)) },
+        text = {
+            Text(
+                if (trash) res.getQuantityString(R.plurals.trash_text, items.size, items.size, app.pyxis.files.core.Trash.RETENTION_DAYS)
+                else if (items.size == 1) stringResource(R.string.delete_one, items[0].name)
+                else res.getQuantityString(R.plurals.delete_many, items.size, items.size)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onDelete(!trash) }) {
+                Text(stringResource(if (trash) R.string.move_to_trash else R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            Row {
+                if (trash) TextButton(onClick = { onDelete(true) }) { Text(stringResource(R.string.delete_permanently)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
+}
+
 @Composable
 fun ConflictDialog(count: Int, onDismiss: () -> Unit, onChoose: (ConflictPolicy) -> Unit) {
     var choice by remember { mutableStateOf(ConflictPolicy.KEEP_BOTH) }
@@ -157,6 +186,7 @@ fun PropertiesDialog(items: List<FileItem>, onDismiss: () -> Unit) {
                         Prop(stringResource(R.string.prop_modified), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(single.lastModified)))
                     }
                     if (!single.isDirectory) Prop(stringResource(R.string.prop_type), single.mimeType)
+                    if (!single.isDirectory) Checksums(single)
                 }
                 val s = stats
                 Prop(
@@ -170,6 +200,37 @@ fun PropertiesDialog(items: List<FileItem>, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
+}
+
+/** MD5 / SHA-1 / SHA-256 on demand, e.g. to verify downloads or backups. */
+@Composable
+private fun Checksums(item: FileItem) {
+    var algo by remember { mutableStateOf<String?>(null) }
+    var value by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(algo) {
+        val a = algo ?: return@LaunchedEffect
+        value = null
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                app.pyxis.files.core.StorageScanner.checksum(Graph.source(item.location).openInputStream(item.location.path), a)
+            }.getOrElse { it.message ?: "Error" }
+        }
+    }
+    Column {
+        Text(stringResource(R.string.checksum), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Row {
+            listOf("MD5", "SHA-1", "SHA-256").forEach { a ->
+                TextButton(onClick = { algo = a }) { Text(a, color = if (algo == a) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        when {
+            algo == null -> Unit
+            value == null -> Text(stringResource(R.string.calculating), style = MaterialTheme.typography.bodySmall)
+            else -> androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(value!!, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+            }
+        }
+    }
 }
 
 @Composable

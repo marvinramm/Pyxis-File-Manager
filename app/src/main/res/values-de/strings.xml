@@ -207,4 +207,57 @@
         <item quantity="one">%d Übertragung läuft</item>
         <item quantity="other">%d Übertragungen laufen</item>
     </plurals>
+    <string name="already_exists">%1$s existiert bereits</string>
+    <string name="analyzing">Speicher wird analysiert…</string>
+    <string name="browse_files">Dateien durchsuchen</string>
+    <string name="camera">Kamera</string>
+    <string name="channel_done">Abgeschlossene Übertragungen</string>
+    <string name="checksum">Prüfsumme</string>
+    <string name="copies_reclaimable">%1$d Kopien × %2$s · %3$s freigebbar</string>
+    <string name="copy_path">Pfad kopieren</string>
+    <string name="delete_permanently">Endgültig löschen</string>
+    <string name="duplicates_summary">%1$d Gruppen von Duplikaten · %2$s freigebbar</string>
+    <string name="empty_trash">Papierkorb leeren</string>
+    <string name="empty_trash_text">Alles im Papierkorb wird endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="eta_left">noch %1$s</string>
+    <string name="files_in_folder">Dateien direkt in diesem Ordner</string>
+    <string name="files_scanned">%1$s Dateien gescannt</string>
+    <string name="finding_duplicates">Suche nach Duplikaten…</string>
+    <string name="group_by_folder">Nach Ordnern gruppieren</string>
+    <string name="job_trash">In den Papierkorb</string>
+    <string name="move_to_trash">In den Papierkorb</string>
+    <string name="n_files">%1$s Dateien</string>
+    <string name="new_file">Neue Textdatei</string>
+    <string name="no_duplicates">Keine doppelten Dateien gefunden.</string>
+    <string name="of_total_free">von %1$s · %2$s frei</string>
+    <string name="open">Öffnen</string>
+    <string name="other_files">Sonstige Dateien</string>
+    <string name="paste_open_folder">Öffne einen Ordner zum Einfügen</string>
+    <string name="path_copied">Pfad kopiert</string>
+    <string name="phone_storage">Handyspeicher</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="scan_summary">%1$s Dateien in %2$s Ordnern, gescannt in %3$s s</string>
+    <string name="show_all_files">Alle Dateien zeigen</string>
+    <string name="storage_analysis">Speicheranalyse</string>
+    <string name="system_and_apps">System, Apps &amp; versteckte Daten</string>
+    <string name="tab_duplicates">Duplikate</string>
+    <string name="tab_folders">Ordner</string>
+    <string name="tab_largest">Größte Dateien</string>
+    <string name="tap_to_analyze">Tippen für die genaue Aufschlüsselung</string>
+    <string name="transfer_done">Fertig</string>
+    <string name="transfer_failed">Fehlgeschlagen</string>
+    <string name="trash">Papierkorb</string>
+    <string name="trash_empty">Der Papierkorb ist leer</string>
+    <string name="trash_info">Gelöschte Dateien bleiben %1$d Tage hier und werden danach automatisch entfernt.</string>
+    <string name="trash_title">In den Papierkorb verschieben?</string>
+    <string name="use_trash">Papierkorb verwenden</string>
+    <string name="use_trash_hint">Gelöschte lokale Dateien lassen sich %1$d Tage lang wiederherstellen</string>
+    <plurals name="trash_text">
+        <item quantity="one">%1$d Element wird in den Papierkorb verschoben. Du kannst es %2$d Tage lang wiederherstellen.</item>
+        <item quantity="other">%1$d Elemente werden in den Papierkorb verschoben. Du kannst sie %2$d Tage lang wiederherstellen.</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">noch %d Tag</item>
+        <item quantity="other">noch %d Tage</item>
+    </plurals>
 </resources>

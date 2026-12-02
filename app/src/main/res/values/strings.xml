@@ -219,4 +219,57 @@
         <item quantity="one">%d transfer running</item>
         <item quantity="other">%d transfers running</item>
     </plurals>
+    <string name="already_exists">%1$s already exists</string>
+    <string name="analyzing">Analyzing storage…</string>
+    <string name="browse_files">Browse files</string>
+    <string name="camera">Camera</string>
+    <string name="channel_done">Finished transfers</string>
+    <string name="checksum">Checksum</string>
+    <string name="copies_reclaimable">%1$d copies × %2$s · %3$s can be freed</string>
+    <string name="copy_path">Copy path</string>
+    <string name="delete_permanently">Delete permanently</string>
+    <string name="duplicates_summary">%1$d groups of duplicates · %2$s can be freed</string>
+    <string name="empty_trash">Empty trash</string>
+    <string name="empty_trash_text">Everything in the trash will be deleted permanently. This can\'t be undone.</string>
+    <string name="eta_left">%1$s left</string>
+    <string name="files_in_folder">Files directly in this folder</string>
+    <string name="files_scanned">%1$s files scanned</string>
+    <string name="finding_duplicates">Looking for duplicates…</string>
+    <string name="group_by_folder">Group by folder</string>
+    <string name="job_trash">Moving to trash</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="n_files">%1$s files</string>
+    <string name="new_file">New text file</string>
+    <string name="no_duplicates">No duplicate files found.</string>
+    <string name="of_total_free">of %1$s · %2$s free</string>
+    <string name="open">Open</string>
+    <string name="other_files">Other files</string>
+    <string name="paste_open_folder">Open a folder to paste</string>
+    <string name="path_copied">Path copied</string>
+    <string name="phone_storage">Phone storage</string>
+    <string name="restore">Restore</string>
+    <string name="scan_summary">%1$s files in %2$s folders, scanned in %3$s s</string>
+    <string name="show_all_files">Show all files</string>
+    <string name="storage_analysis">Storage analysis</string>
+    <string name="system_and_apps">System, apps &amp; hidden data</string>
+    <string name="tab_duplicates">Duplicates</string>
+    <string name="tab_folders">Folders</string>
+    <string name="tab_largest">Largest files</string>
+    <string name="tap_to_analyze">Tap for the exact breakdown</string>
+    <string name="transfer_done">Done</string>
+    <string name="transfer_failed">Failed</string>
+    <string name="trash">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_info">Deleted files stay here for %1$d days, then they are removed automatically.</string>
+    <string name="trash_title">Move to trash?</string>
+    <string name="use_trash">Use trash</string>
+    <string name="use_trash_hint">Deleted local files can be restored for %1$d days</string>
+    <plurals name="trash_text">
+        <item quantity="one">%1$d item will be moved to the trash. You can restore it for %2$d days.</item>
+        <item quantity="other">%1$d items will be moved to the trash. You can restore them for %2$d days.</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
 </resources>

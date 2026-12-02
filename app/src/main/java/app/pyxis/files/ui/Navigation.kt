@@ -26,6 +26,12 @@ sealed class Screen {
     }
 
     class Viewer(val images: List<FileItem>, val start: Int) : Screen()
+
+    data object Trash : Screen()
+
+    class Analyzer(val state: app.pyxis.files.ui.analyzer.AnalyzerState) : Screen() {
+        override fun dispose() = state.dispose()
+    }
 }
 
 class Navigator {
@@ -47,7 +53,14 @@ class Navigator {
     }
 
     fun openFolder(location: Location) = push(Screen.Browser(BrowserState.forFolder(location)))
-    fun openCategory(category: Category) = push(Screen.Browser(BrowserState.forCategory(category)))
+    fun openAnalyzer(volume: app.pyxis.files.media.Volume) = push(Screen.Analyzer(app.pyxis.files.ui.analyzer.AnalyzerState(volume)))
+    fun openCategory(category: Category) {
+        if (category == Category.DOWNLOADS) {
+            // Downloads is a real folder: show it with all subfolders and full copy/paste support.
+            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            openFolder(Location.local(dir.absolutePath))
+        } else push(Screen.Browser(BrowserState.forCategory(category)))
+    }
 }
 
 /** Copy / cut clipboard shared by all browser screens. */
