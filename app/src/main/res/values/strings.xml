@@ -187,6 +187,9 @@
     <string name="about">About</string>
     <string name="about_text">Fast, modern file manager with SMB network shares. Source-available under the PolyForm Noncommercial license.</string>
     <string name="source_code">Source code</string>
+    <string name="copyright" translatable="false">© 2026 Marvin Ramm</string>
+    <string name="language">Language</string>
+    <string name="language_hint_old">Follows your phone\'s language</string>
 
     <plurals name="item_count">
         <item quantity="one">%d item</item>

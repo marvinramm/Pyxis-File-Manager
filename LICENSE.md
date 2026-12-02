@@ -1,6 +1,6 @@
-Required Notice: Copyright (c) 2026 marvinramm (https://github.com/marvinramm/Pyxis-File-Manager)
+Required Notice: Copyright (c) 2026 Marvin Ramm (https://github.com/marvinramm/Pyxis-File-Manager)
 
-Required Notice: This software is based on Pyxis File Manager by marvinramm (https://github.com/marvinramm/Pyxis-File-Manager). Modified versions must keep this notice and name the original author and project.
+Required Notice: This software is based on Pyxis File Manager by Marvin Ramm (https://github.com/marvinramm/Pyxis-File-Manager). Modified versions must keep this notice and name the original author and project.
 
 Required Notice: Commercial use requires a separate written agreement with the licensor before you start. See COMMERCIAL.md.
 

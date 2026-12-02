@@ -21,7 +21,7 @@ First release.
 - Thumbnails for images, videos, album art and APKs; built-in image viewer with zoom and swipe.
 - **Customizable design:** light/dark/system, dynamic color, any accent color, pure black, three corner styles, list density, list or grid view.
 - Adaptive app icon with themed-icon support.
-- English and German.
+- Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
 [Unreleased]: ../../compare/v1.0.0...HEAD
 [1.0.0]: ../../releases/tag/v1.0.0
