@@ -96,6 +96,7 @@ private fun JobKind.icon(): ImageVector = when (this) {
     JobKind.COPY -> Icons.Rounded.ContentCopy
     JobKind.MOVE -> Icons.Rounded.DriveFileMove
     JobKind.DELETE -> Icons.Rounded.Delete
+    JobKind.TRASH -> Icons.Rounded.Delete
     JobKind.COMPRESS -> Icons.Rounded.Archive
     JobKind.EXTRACT -> Icons.Rounded.Unarchive
     JobKind.OPEN -> Icons.Rounded.Download
@@ -109,6 +110,7 @@ fun JobCard(job: TransferJob) {
             JobKind.COPY -> R.string.job_copy
             JobKind.MOVE -> R.string.job_move
             JobKind.DELETE -> R.string.job_delete
+            JobKind.TRASH -> R.string.job_trash
             JobKind.COMPRESS -> R.string.job_compress
             JobKind.EXTRACT -> R.string.job_extract
             JobKind.OPEN -> R.string.job_open
@@ -141,7 +143,7 @@ fun JobCard(job: TransferJob) {
                         style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (job.kind == JobKind.DELETE) verb else "$verb → ${job.targetLabel}",
+                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH) verb else "$verb → ${job.targetLabel}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

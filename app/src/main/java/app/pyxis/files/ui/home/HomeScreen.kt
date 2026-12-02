@@ -31,12 +31,15 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Settings
@@ -50,7 +53,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -69,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -117,7 +121,8 @@ private fun Category.icon(): ImageVector = when (this) {
     Category.DOWNLOADS -> Icons.Rounded.Download
     Category.APKS -> Icons.Rounded.Android
     Category.ARCHIVES -> Icons.Rounded.FolderZip
-    Category.RECENT, Category.LARGE -> Icons.Rounded.Storage
+    Category.RECENT -> Icons.Rounded.History
+    Category.LARGE -> Icons.Rounded.Storage
 }
 
 private fun Category.color(): Color = when (this) {
@@ -128,7 +133,7 @@ private fun Category.color(): Color = when (this) {
     Category.DOWNLOADS -> TypeColors.folder
     Category.APKS -> TypeColors.apk
     Category.ARCHIVES -> TypeColors.archive
-    Category.RECENT -> TypeColors.code
+    Category.RECENT -> TypeColors.slides
     Category.LARGE -> TypeColors.code
 }
 
@@ -159,13 +164,20 @@ fun HomeScreen(preview: HomeData? = null) {
     var editServer by remember { mutableStateOf<SmbServer?>(null) }
     var showDiscover by remember { mutableStateOf(false) }
     var deleteServer by remember { mutableStateOf<SmbServer?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
+            TopAppBar(
+                title = {
+                    // Compact brand header: logo + name right at the top, no empty space above.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppLogo(34.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                },
                 actions = {
                     TransfersButton()
                     IconButton(onClick = { nav.push(Screen.Settings) }) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
@@ -180,8 +192,9 @@ fun HomeScreen(preview: HomeData? = null) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(data.volumes, key = { it.path }) { vol ->
-                StorageCard(vol, if (vol.primary) data.breakdown else null) { nav.openFolder(Location.local(vol.path)) }
+                StorageCard(vol, if (vol.primary) data.breakdown else null) { nav.openAnalyzer(vol) }
             }
+            item { QuickAccess(data.volumes.firstOrNull { it.primary }?.path) }
             item { CategoryGrid { nav.openCategory(it) } }
 
             item {
@@ -252,6 +265,57 @@ fun HomeScreen(preview: HomeData? = null) {
     }
 }
 
+/** The app icon (gradient tile + folder glyph), drawn from the launcher icon layers. */
+@Composable
+fun AppLogo(size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(size).clip(MaterialTheme.shapes.small).background(
+            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFF06B6D4)))
+        ),
+    ) {
+        Icon(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null,
+            tint = Color.Unspecified, modifier = Modifier.fillMaxSize().graphicsLayerScale(1.5f),
+        )
+    }
+}
+
+private fun Modifier.graphicsLayerScale(s: Float) = this.then(androidx.compose.ui.Modifier.graphicsLayer { scaleX = s; scaleY = s })
+
+/** Shortcuts: the main storage folder, Downloads, camera photos and the trash. */
+@Composable
+private fun QuickAccess(rootPath: String?) {
+    val nav = LocalNavigator.current
+    val root = rootPath ?: android.os.Environment.getExternalStorageDirectory().absolutePath
+    val entries = listOf(
+        Triple(Icons.Rounded.PhoneAndroid, stringResource(R.string.phone_storage)) { nav.openFolder(Location.local(root)) },
+        Triple(Icons.Rounded.Download, stringResource(R.string.cat_downloads)) { nav.openCategory(Category.DOWNLOADS) },
+        Triple(Icons.Rounded.PhotoCamera, stringResource(R.string.camera)) {
+            val cam = java.io.File(root, "DCIM/Camera").takeIf { it.isDirectory } ?: java.io.File(root, "DCIM")
+            nav.openFolder(Location.local(cam.absolutePath))
+        },
+        Triple(Icons.Rounded.Delete, stringResource(R.string.trash)) { nav.push(Screen.Trash) },
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        entries.forEach { (icon, label, action) ->
+            Card(
+                onClick = action, modifier = Modifier.weight(1f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        label, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, minLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionHeader(title: String, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -291,6 +355,7 @@ private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -
                     "${(vol.used * 100 / vol.total.coerceAtLeast(1))}%",
                     style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
+                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(16.dp))
             val segments = if (breakdown != null) listOf(
@@ -309,6 +374,11 @@ private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -
                     Legend(MaterialTheme.colorScheme.primary, stringResource(R.string.other), breakdown.other)
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.tap_to_analyze), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+            )
         }
     }
 }
@@ -341,7 +411,7 @@ private fun Legend(color: Color, label: String, bytes: Long) {
 private fun CategoryGrid(onOpen: (Category) -> Unit) {
     val cats = listOf(
         Category.IMAGES, Category.VIDEOS, Category.AUDIO, Category.DOCUMENTS,
-        Category.DOWNLOADS, Category.APKS, Category.ARCHIVES, Category.LARGE,
+        Category.APKS, Category.ARCHIVES, Category.LARGE, Category.RECENT,
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         cats.chunked(4).forEach { row ->

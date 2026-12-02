@@ -71,11 +71,18 @@ class TransferService : Service() {
         val first = active.firstOrNull()
         val title = when {
             active.isEmpty() -> getString(R.string.transfers_finishing)
-            active.size == 1 -> first!!.title
+            active.size == 1 -> getString(verbOf(first!!.kind)) + ": " + first.title
             else -> resources.getQuantityString(R.plurals.transfers_running, active.size, active.size)
         }
-        val text = if (bytesTotal > 0) "${Format.size(bytesDone)} / ${Format.size(bytesTotal)} · ${Format.speed(speed)}"
-        else first?.progress?.value?.current.orEmpty()
+        val eta = if (speed > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / speed).toLong() else -1
+        val text = when {
+            bytesTotal > 0 -> buildString {
+                append(Format.size(bytesDone)).append(" / ").append(Format.size(bytesTotal))
+                if (speed > 0) append(" · ").append(Format.speed(speed))
+                if (eta >= 0) append(" · ").append(getString(R.string.eta_left, Format.duration(eta)))
+            }
+            else -> first?.progress?.value?.let { "${it.filesDone} / ${it.filesTotal} · ${it.current}" }.orEmpty()
+        }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRANSFERS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -88,6 +95,10 @@ class TransferService : Service() {
             .setSmallIcon(R.drawable.ic_stat_transfer)
             .setContentTitle(title)
             .setContentText(text)
+            .setSubText(if (speed > 0) Format.speed(speed) else null)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setShowWhen(false)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
@@ -105,6 +116,16 @@ class TransferService : Service() {
     }
 
     companion object {
+        fun verbOf(kind: app.pyxis.files.transfer.JobKind): Int = when (kind) {
+            JobKind.COPY -> R.string.job_copy
+            JobKind.MOVE -> R.string.job_move
+            JobKind.DELETE -> R.string.job_delete
+            JobKind.TRASH -> R.string.job_trash
+            JobKind.COMPRESS -> R.string.job_compress
+            JobKind.EXTRACT -> R.string.job_extract
+            JobKind.OPEN -> R.string.job_open
+        }
+
         private const val NOTIFICATION_ID = 42
         private const val ACTION_CANCEL_ALL = "app.pyxis.files.CANCEL_ALL"
     }

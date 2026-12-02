@@ -196,4 +196,57 @@
         <item quantity="one">%d overdracht bezig</item>
         <item quantity="other">%d overdrachten bezig</item>
     </plurals>
+    <string name="already_exists">%1$s bestaat al</string>
+    <string name="analyzing">Opslag analyseren…</string>
+    <string name="browse_files">Bestanden bekijken</string>
+    <string name="camera">Camera</string>
+    <string name="channel_done">Voltooide overdrachten</string>
+    <string name="checksum">Controlesom</string>
+    <string name="copies_reclaimable">%1$d kopieën × %2$s · %3$s vrij te maken</string>
+    <string name="copy_path">Pad kopiëren</string>
+    <string name="delete_permanently">Definitief verwijderen</string>
+    <string name="duplicates_summary">%1$d groepen duplicaten · %2$s vrij te maken</string>
+    <string name="empty_trash">Prullenbak legen</string>
+    <string name="empty_trash_text">Alles in de prullenbak wordt definitief verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="eta_left">nog %1$s</string>
+    <string name="files_in_folder">Bestanden direct in deze map</string>
+    <string name="files_scanned">%1$s bestanden gescand</string>
+    <string name="finding_duplicates">Duplicaten zoeken…</string>
+    <string name="group_by_folder">Groeperen per map</string>
+    <string name="job_trash">Naar prullenbak verplaatsen</string>
+    <string name="move_to_trash">Naar prullenbak</string>
+    <string name="n_files">%1$s bestanden</string>
+    <string name="new_file">Nieuw tekstbestand</string>
+    <string name="no_duplicates">Geen dubbele bestanden gevonden.</string>
+    <string name="of_total_free">van %1$s · %2$s vrij</string>
+    <string name="open">Openen</string>
+    <string name="other_files">Overige bestanden</string>
+    <string name="paste_open_folder">Open een map om te plakken</string>
+    <string name="path_copied">Pad gekopieerd</string>
+    <string name="phone_storage">Telefoonopslag</string>
+    <string name="restore">Herstellen</string>
+    <string name="scan_summary">%1$s bestanden in %2$s mappen, gescand in %3$s s</string>
+    <string name="show_all_files">Alle bestanden tonen</string>
+    <string name="storage_analysis">Opslaganalyse</string>
+    <string name="system_and_apps">Systeem, apps en verborgen gegevens</string>
+    <string name="tab_duplicates">Duplicaten</string>
+    <string name="tab_folders">Mappen</string>
+    <string name="tab_largest">Grootste bestanden</string>
+    <string name="tap_to_analyze">Tik voor de exacte verdeling</string>
+    <string name="transfer_done">Voltooid</string>
+    <string name="transfer_failed">Mislukt</string>
+    <string name="trash">Prullenbak</string>
+    <string name="trash_empty">De prullenbak is leeg</string>
+    <string name="trash_info">Verwijderde bestanden blijven hier %1$d dagen en worden daarna automatisch gewist.</string>
+    <string name="trash_title">Naar de prullenbak verplaatsen?</string>
+    <string name="use_trash">Prullenbak gebruiken</string>
+    <string name="use_trash_hint">Verwijderde lokale bestanden kunnen %1$d dagen worden hersteld</string>
+    <plurals name="trash_text">
+        <item quantity="one">%1$d item wordt naar de prullenbak verplaatst. Je kunt het %2$d dagen herstellen.</item>
+        <item quantity="other">%1$d items worden naar de prullenbak verplaatst. Je kunt ze %2$d dagen herstellen.</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">nog %d dag</item>
+        <item quantity="other">nog %d dagen</item>
+    </plurals>
 </resources>

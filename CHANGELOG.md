@@ -4,6 +4,26 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- **Storage analysis:** exact usage per file type and per folder (drill-down), the largest files and a duplicate finder with content verification. Opens when you tap the storage card.
+- **Trash:** deleted local files can be restored for 30 days and are removed automatically afterwards. "Delete permanently" and "Empty trash" included; can be switched off in the settings.
+- **Quick access** on the home screen: phone storage (main folder), Downloads, Camera and Trash.
+- Categories (images, videos, audio, documents, apps, archives) are **grouped by folder**, switchable to a flat list.
+- **Status bar notification** with live speed and remaining time during transfers, plus a summary when a transfer is done. Pyxis asks for the notification permission when the first transfer starts.
+- Checksums (MD5, SHA-1, SHA-256) in the properties, "Copy path" and "New text file".
+- Language entry in the settings (Android 13+).
+
+### Changed
+- **Downloads** now opens the real Download folder, including all subfolders, with full copy, move and paste support.
+- The paste bar is visible in every view; in category views it tells you to open a folder.
+- More compact home screen header with the app logo.
+- "Recent files" replaces the duplicate Downloads tile in the categories.
+
+### Fixed
+- Pull-to-refresh now shows the spinner until the folder has reloaded.
+
 ## [1.0.0] - 2026-12-02
 
 First release.
@@ -23,5 +43,6 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.0.0...HEAD
+[Unreleased]: ../../compare/v1.1.0...HEAD
+[1.1.0]: ../../releases/tag/v1.1.0
 [1.0.0]: ../../releases/tag/v1.0.0

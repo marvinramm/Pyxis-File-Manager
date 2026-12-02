@@ -9,6 +9,7 @@ import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.FileSource
 import app.pyxis.files.core.LocalSource
 import app.pyxis.files.core.Location
+import app.pyxis.files.core.Trash
 import app.pyxis.files.core.pump
 import app.pyxis.files.smb.SmbSource
 import kotlinx.coroutines.CancellationException
@@ -38,7 +39,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
-enum class JobKind { COPY, MOVE, DELETE, COMPRESS, EXTRACT, OPEN }
+enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN }
 enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 enum class ConflictPolicy { REPLACE, SKIP, KEEP_BOTH }
 
@@ -121,6 +122,7 @@ class TransferManager(private val context: Context) {
         try {
             body(job)
             job._progress.update { it.copy(state = JobState.DONE, finishedAt = System.currentTimeMillis(), bytesPerSecond = 0.0) }
+            notifyFinished(job)
         } catch (e: CancellationException) {
             job._progress.update { it.copy(state = JobState.CANCELLED, finishedAt = System.currentTimeMillis()) }
             job.result.cancel()
@@ -129,6 +131,39 @@ class TransferManager(private val context: Context) {
                 it.copy(state = JobState.FAILED, error = e.message ?: e.javaClass.simpleName, finishedAt = System.currentTimeMillis())
             }
             job.result.completeExceptionally(e)
+            notifyFinished(job)
+        }
+    }
+
+    /** "Done" / "Failed" notification with size, duration and average speed. */
+    private fun notifyFinished(job: TransferJob) {
+        if (job.kind == JobKind.OPEN || job.kind == JobKind.DELETE || job.kind == JobKind.TRASH) return
+        val p = job.progress.value
+        val ok = p.state == JobState.DONE
+        val secs = ((p.finishedAt - p.startedAt) / 1000.0).coerceAtLeast(0.001)
+        val text = if (!ok) p.error ?: context.getString(app.pyxis.files.R.string.failed)
+        else if (p.bytesTotal > 0) context.getString(
+            app.pyxis.files.R.string.done_summary, app.pyxis.files.core.Format.size(p.bytesTotal),
+            app.pyxis.files.core.Format.duration(secs.toLong()), app.pyxis.files.core.Format.speed(p.bytesTotal / secs),
+        ) else context.getString(app.pyxis.files.R.string.done)
+        val open = android.app.PendingIntent.getActivity(
+            context, 2, Intent(context, app.pyxis.files.MainActivity::class.java)
+                .putExtra(app.pyxis.files.MainActivity.EXTRA_OPEN_TRANSFERS, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = androidx.core.app.NotificationCompat.Builder(context, app.pyxis.files.PyxisApp.CHANNEL_DONE)
+            .setSmallIcon(app.pyxis.files.R.drawable.ic_stat_transfer)
+            .setContentTitle(
+                context.getString(if (ok) app.pyxis.files.R.string.transfer_done else app.pyxis.files.R.string.transfer_failed) + ": " + job.title
+            )
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { androidx.core.app.NotificationManagerCompat.from(context).notify(1000 + job.id, n) }
         }
     }
 
@@ -310,18 +345,24 @@ class TransferManager(private val context: Context) {
 
     // ---------------------------------------------------------------- delete
 
-    fun delete(items: List<FileItem>): TransferJob =
-        enqueue(JobKind.DELETE, items, null, items.firstOrNull()?.location?.parent?.name ?: "") { job ->
+    /** Deletes items; local files go to the trash unless [permanent] (or the trash is off). */
+    fun delete(items: List<FileItem>, permanent: Boolean = false): TransferJob =
+        enqueue(if (willTrash(items, permanent)) JobKind.TRASH else JobKind.DELETE, items, null, items.firstOrNull()?.location?.parent?.name ?: "") { job ->
             job._progress.update { it.copy(filesTotal = items.size) }
             items.forEachIndexed { i, item ->
                 coroutineContext.ensureActive()
                 job._progress.update { it.copy(current = item.name) }
-                Graph.source(item.location).delete(item.location.path)
+                if (!permanent && Graph.settings.value.useTrash && !item.location.isSmb && Trash.canTrash(item.location.path)) {
+                    Trash.moveToTrash(item.location.path)
+                } else Graph.source(item.location).delete(item.location.path)
                 job._progress.update { it.copy(filesDone = i + 1) }
             }
             val local = items.filter { !it.location.isSmb }.map { it.location.path }
             if (local.isNotEmpty()) MediaScannerConnection.scanFile(context, local.toTypedArray(), null, null)
         }
+
+    fun willTrash(items: List<FileItem>, permanent: Boolean = false): Boolean =
+        !permanent && Graph.settings.value.useTrash && items.none { it.location.isSmb || Trash.isInTrash(it.location.path) }
 
     // ---------------------------------------------------------------- zip
 
