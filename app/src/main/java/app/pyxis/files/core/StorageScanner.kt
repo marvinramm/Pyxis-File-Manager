@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import java.util.PriorityQueue
 
 /** Where storage goes, for the storage analysis screen. */
-enum class Bucket { IMAGES, VIDEOS, AUDIO, DOCUMENTS, APPS, ARCHIVES, OTHER, TRASH }
+enum class Bucket { IMAGES, VIDEOS, AUDIO, DOCUMENTS, APPS, ARCHIVES, OTHER, HIDDEN, TRASH }
 
 class FolderNode(val path: String, val name: String, val parent: FolderNode?) {
     var size = 0L
@@ -36,6 +36,10 @@ class ScanResult(
     val fileCount: Int,
     val folderCount: Int,
     val durationMs: Long,
+    /** "Other files" split by extension (lower case, "" = no extension), largest first. */
+    val otherByExtension: List<Pair<String, Long>> = emptyList(),
+    /** Hidden folders (name starting with a dot) by total size, largest first. */
+    val hiddenFolders: List<Pair<String, Long>> = emptyList(),
 ) {
     val scannedBytes: Long get() = root.size
 }
@@ -47,8 +51,9 @@ class ScanResult(
 object StorageScanner {
     private const val DUP_MIN = 1L shl 20
 
-    fun bucketOf(path: String): Bucket {
+    fun bucketOf(path: String, root: String = ""): Bucket {
         if (path.contains("/${Trash.DIR}/")) return Bucket.TRASH
+        if (path.removePrefix(root).contains("/.")) return Bucket.HIDDEN
         return when (FileType.of(path.substringAfterLast('.', "").lowercase())) {
             FileType.IMAGE -> Bucket.IMAGES
             FileType.VIDEO -> Bucket.VIDEOS
@@ -67,6 +72,8 @@ object StorageScanner {
         val buckets = HashMap<Bucket, Long>()
         val largest = PriorityQueue<FileItem>(101, compareBy { it.size })
         val sameSize = HashMap<Long, MutableList<String>>()
+        val otherExt = HashMap<String, Long>()
+        val hidden = HashMap<String, Long>()
         var files = 0
         var folders = 0
         var current = root
@@ -91,8 +98,20 @@ object StorageScanner {
                 current.size += size
                 current.files++
                 files++
-                val b = bucketOf(p)
+                val b = bucketOf(p, root.path)
                 buckets[b] = (buckets[b] ?: 0L) + size
+                if (b == Bucket.OTHER) {
+                    val name = file.fileName.toString()
+                    val ext = if (name.contains('.') && !name.startsWith('.')) name.substringAfterLast('.').lowercase().take(12) else ""
+                    otherExt[ext] = (otherExt[ext] ?: 0L) + size
+                } else if (b == Bucket.HIDDEN) {
+                    // Attribute to the outermost hidden folder, e.g. "DCIM/.thumbnails".
+                    val rel = p.removePrefix(root.path).trimStart('/')
+                    val parts = rel.split('/')
+                    val idx = parts.indexOfFirst { it.startsWith(".") }
+                    val key = parts.take(idx + 1).joinToString("/")
+                    hidden[key] = (hidden[key] ?: 0L) + size
+                }
                 if (largest.size < 100 || size > largest.peek()!!.size) {
                     largest.add(FileItem(Location.local(p), file.fileName.toString(), false, size, attrs.lastModifiedTime().toMillis()))
                     if (largest.size > 100) largest.poll()
@@ -121,6 +140,8 @@ object StorageScanner {
         return ScanResult(
             root, buckets, largest.sortedByDescending { it.size },
             sameSize.filterValues { it.size > 1 }, files, folders, System.currentTimeMillis() - start,
+            otherExt.entries.sortedByDescending { it.value }.map { it.key to it.value },
+            hidden.entries.sortedByDescending { it.value }.map { it.key to it.value },
         )
     }
 
