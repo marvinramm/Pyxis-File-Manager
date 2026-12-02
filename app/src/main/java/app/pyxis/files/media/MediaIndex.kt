@@ -1,0 +1,126 @@
+package app.pyxis.files.media
+
+import android.content.Context
+import android.os.Environment
+import android.os.StatFs
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+import app.pyxis.files.core.FileItem
+import app.pyxis.files.core.FileType
+import app.pyxis.files.core.Location
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+enum class Category { IMAGES, VIDEOS, AUDIO, DOCUMENTS, DOWNLOADS, APKS, ARCHIVES, RECENT, LARGE }
+
+data class Volume(val name: String, val path: String, val free: Long, val total: Long, val primary: Boolean) {
+    val used: Long get() = total - free
+}
+
+data class StorageBreakdown(val images: Long, val videos: Long, val audio: Long, val documents: Long, val other: Long)
+
+/** Fast category views and storage statistics backed by Android's MediaStore index. */
+object MediaIndex {
+    private val filesUri = MediaStore.Files.getContentUri("external")
+
+    @Suppress("DEPRECATION")
+    private val DATA = MediaStore.MediaColumns.DATA
+
+    private val docMimes = listOf(
+        "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation", "text/plain", "text/csv", "application/rtf", "application/epub+zip",
+        "text/markdown",
+    )
+    private val archiveExt = listOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz")
+
+    fun volumes(context: Context): List<Volume> {
+        val sm = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+        return context.getExternalFilesDirs(null).filterNotNull().mapNotNull { dir ->
+            val root = dir.absolutePath.substringBefore("/Android/data")
+            val f = File(root)
+            if (!f.exists()) return@mapNotNull null
+            val stat = runCatching { StatFs(root) }.getOrNull() ?: return@mapNotNull null
+            val vol = sm.getStorageVolume(f)
+            Volume(
+                name = vol?.getDescription(context) ?: f.name,
+                path = root,
+                free = stat.availableBytes,
+                total = stat.totalBytes,
+                primary = vol?.isPrimary ?: (root == Environment.getExternalStorageDirectory().absolutePath),
+            )
+        }.distinctBy { it.path }
+    }
+
+    suspend fun query(context: Context, category: Category, limit: Int = 2000): List<FileItem> = withContext(Dispatchers.IO) {
+        if (category == Category.DOWNLOADS) {
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            return@withContext dir.listFiles()?.filter { it.isFile }?.map { it.toItem() }?.sortedByDescending { it.lastModified } ?: emptyList()
+        }
+        val mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE
+        val (selection, args, order) = when (category) {
+            Category.IMAGES -> Triple("$mediaType=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()), "date_modified DESC")
+            Category.VIDEOS -> Triple("$mediaType=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString()), "date_modified DESC")
+            Category.AUDIO -> Triple("$mediaType=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO.toString()), "title ASC")
+            Category.DOCUMENTS -> Triple(
+                "${MediaStore.MediaColumns.MIME_TYPE} IN (${docMimes.joinToString(",") { "?" }})", docMimes.toTypedArray(), "date_modified DESC"
+            )
+            Category.APKS -> Triple("$DATA LIKE ?", arrayOf("%.apk"), "date_modified DESC")
+            Category.ARCHIVES -> Triple(
+                archiveExt.joinToString(" OR ") { "$DATA LIKE ?" }, archiveExt.map { "%.$it" }.toTypedArray(), "date_modified DESC"
+            )
+            Category.RECENT -> Triple(
+                "${MediaStore.MediaColumns.SIZE} > 0 AND $mediaType != ?",
+                arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_NONE.toString()), "date_modified DESC"
+            )
+            Category.LARGE -> Triple("${MediaStore.MediaColumns.SIZE} > ?", arrayOf((50L shl 20).toString()), "_size DESC")
+            Category.DOWNLOADS -> error("handled above")
+        }
+        val out = ArrayList<FileItem>()
+        runCatching {
+            context.contentResolver.query(
+                filesUri, arrayOf(DATA, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED),
+                selection, args, order
+            )?.use { c ->
+                val iData = c.getColumnIndexOrThrow(DATA)
+                val iSize = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                val iDate = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                while (c.moveToNext() && out.size < limit) {
+                    val path = c.getString(iData) ?: continue
+                    if (category == Category.RECENT && path.contains("/.")) continue
+                    val name = path.substringAfterLast('/')
+                    out += FileItem(Location.local(path), name, false, c.getLong(iSize), c.getLong(iDate) * 1000)
+                }
+            }
+        }
+        out
+    }
+
+    suspend fun recent(context: Context, limit: Int = 20): List<FileItem> =
+        query(context, Category.RECENT, limit).filter {
+            it.type == FileType.IMAGE || it.type == FileType.VIDEO || it.type == FileType.PDF ||
+                it.type == FileType.DOCUMENT || it.type == FileType.AUDIO || it.type == FileType.APK
+        }
+
+    suspend fun breakdown(context: Context, volume: Volume?): StorageBreakdown = withContext(Dispatchers.IO) {
+        fun sum(selection: String, args: Array<String>): Long = runCatching {
+            context.contentResolver.query(filesUri, arrayOf(MediaStore.MediaColumns.SIZE), selection, args, null)?.use { c ->
+                var s = 0L
+                while (c.moveToNext()) s += c.getLong(0)
+                s
+            } ?: 0L
+        }.getOrDefault(0L)
+        val mt = MediaStore.Files.FileColumns.MEDIA_TYPE
+        val images = sum("$mt=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()))
+        val videos = sum("$mt=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString()))
+        val audio = sum("$mt=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO.toString()))
+        val docs = sum("${MediaStore.MediaColumns.MIME_TYPE} IN (${docMimes.joinToString(",") { "?" }})", docMimes.toTypedArray())
+        val used = volume?.used ?: 0L
+        StorageBreakdown(images, videos, audio, docs, (used - images - videos - audio - docs).coerceAtLeast(0))
+    }
+
+    private fun File.toItem() = FileItem(Location.local(absolutePath), name, isDirectory, length(), lastModified(), isHidden)
+}
