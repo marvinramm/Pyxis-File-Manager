@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Pyxis</string>
+    <string name="channel_transfers">File transfers</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Remove</string>
+    <string name="create">Create</string>
+    <string name="back">Back</string>
+    <string name="more">More</string>
+    <string name="retry">Retry</string>
+    <string name="refresh">Refresh</string>
+    <string name="settings">Settings</string>
+    <string name="search">Search</string>
+    <string name="other">Other</string>
+    <string name="done">Done</string>
+    <string name="failed">Failed</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="queued">Waiting…</string>
+    <string name="calculating">Calculating…</string>
+    <string name="show_all">Show all</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Welcome to Pyxis</string>
+    <string name="welcome_text">To manage your files, Pyxis needs access to all files on this device. Nothing ever leaves your phone unless you copy it to a server yourself.</string>
+    <string name="grant_access">Grant access</string>
+
+    <!-- Home -->
+    <string name="internal_storage">Internal storage</string>
+    <string name="used_of">%1$s of %2$s used</string>
+    <string name="network">Network</string>
+    <string name="discover">Scan</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="add_smb_title">Connect a network share</string>
+    <string name="add_smb_text">Add your NAS, PC or router (SMB / Windows sharing) to browse, stream and transfer files at full speed.</string>
+    <string name="remove_server">Remove server?</string>
+    <string name="remove_server_text">%1$s and its saved login will be removed from Pyxis. Files on the server are not affected.</string>
+    <string name="guest">Guest</string>
+    <string name="anonymous">Anonymous</string>
+
+    <!-- Categories -->
+    <string name="cat_images">Images</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_documents">Documents</string>
+    <string name="cat_downloads">Downloads</string>
+    <string name="cat_apks">Apps</string>
+    <string name="cat_archives">Archives</string>
+    <string name="cat_recent">Recent files</string>
+    <string name="cat_large">Large files</string>
+
+    <!-- Browser -->
+    <string name="empty_folder">This folder is empty</string>
+    <string name="no_results">No matching files</string>
+    <string name="search_in">Search in %1$s</string>
+    <string name="search_subfolders">Search in subfolders</string>
+    <string name="toggle_view">Switch view</string>
+    <string name="sort">Sort</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_date">Date modified</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_type">Type</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="folders_first">Folders first</string>
+    <string name="show_hidden">Show hidden files</string>
+    <string name="hide_hidden">Hide hidden files</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="new_folder">New folder</string>
+    <string name="select_all">Select all</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Move</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="compress">Compress</string>
+    <string name="extract">Extract here</string>
+    <string name="open_with">Open with</string>
+    <string name="show_in_folder">Show in folder</string>
+    <string name="properties">Properties</string>
+    <string name="paste_here">Paste</string>
+    <string name="move_here">Move here</string>
+    <string name="free_of">%1$s · %2$s free</string>
+    <string name="network_share">Network share</string>
+    <string name="no_app_found">No app found to open this file</string>
+    <string name="invalid_name">Names can\'t contain \\ / : * ? " &lt; &gt; |</string>
+    <string name="delete_title">Delete permanently?</string>
+    <string name="delete_one">"%1$s" will be deleted. This can\'t be undone.</string>
+
+    <!-- Conflicts -->
+    <string name="conflict_title">Files already exist</string>
+    <string name="conflict_keep_both">Keep both (rename new files)</string>
+    <string name="conflict_replace">Replace existing</string>
+    <string name="conflict_skip">Skip these files</string>
+
+    <!-- Properties -->
+    <string name="prop_location">Location</string>
+    <string name="prop_server">Server</string>
+    <string name="prop_modified">Modified</string>
+    <string name="prop_type">Type</string>
+    <string name="prop_size">Size</string>
+    <string name="prop_contains">Contains</string>
+    <string name="prop_contains_value">%1$d files, %2$d folders</string>
+
+    <!-- Servers -->
+    <string name="add_server">Add network share</string>
+    <string name="edit_server">Edit network share</string>
+    <string name="host">Server address</string>
+    <string name="display_name">Name</string>
+    <string name="port">Port</string>
+    <string name="share_optional">Share (optional)</string>
+    <string name="share_hint">Leave empty to see all shares of the server</string>
+    <string name="guest_login">Guest access</string>
+    <string name="guest_login_hint">Log in without user name and password</string>
+    <string name="username">User name</string>
+    <string name="password">Password</string>
+    <string name="domain_optional">Domain / workgroup (optional)</string>
+    <string name="encrypt">Encrypt connection</string>
+    <string name="encrypt_hint">SMB 3 encryption for untrusted networks. Slower on most devices.</string>
+    <string name="test_connection">Test connection</string>
+    <string name="test_ok">Connected successfully.</string>
+    <string name="test_ok_shares">Connected. Shares: %1$s</string>
+    <string name="discover_title">Find servers</string>
+    <string name="discover_scanning">Looking for SMB servers in your network…</string>
+    <string name="discover_done">Scan finished.</string>
+    <string name="discover_none">No servers found. Make sure you\'re on the same Wi-Fi, or add the server by its address.</string>
+
+    <!-- Transfers -->
+    <string name="transfers">Transfers</string>
+    <string name="clear_finished">Clear finished</string>
+    <string name="no_transfers">No transfers</string>
+    <string name="cancel_all">Cancel all</string>
+    <string name="transfers_finishing">Finishing…</string>
+    <string name="job_copy">Copying</string>
+    <string name="job_move">Moving</string>
+    <string name="job_delete">Deleting</string>
+    <string name="job_compress">Compressing</string>
+    <string name="job_extract">Extracting</string>
+    <string name="job_open">Downloading</string>
+    <string name="done_summary">%1$s in %2$s · ⌀ %3$s</string>
+
+    <!-- Settings -->
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="dynamic_color">Dynamic color</string>
+    <string name="dynamic_color_hint">Use colors from your wallpaper</string>
+    <string name="accent_color">Accent color</string>
+    <string name="custom_hue">Custom color</string>
+    <string name="pure_black">Pure black</string>
+    <string name="pure_black_hint">True black background in dark mode, saves power on OLED screens</string>
+    <string name="corners">Corners</string>
+    <string name="corners_sharp">Sharp</string>
+    <string name="corners_rounded">Rounded</string>
+    <string name="corners_extra">Extra round</string>
+    <string name="density">List density</string>
+    <string name="density_comfortable">Comfortable</string>
+    <string name="density_compact">Compact</string>
+    <string name="default_view">View</string>
+    <string name="view_list">List</string>
+    <string name="view_grid">Grid</string>
+    <string name="grid_columns">Grid columns</string>
+    <string name="files">Files</string>
+    <string name="show_hidden_files">Show hidden files</string>
+    <string name="confirm_delete">Ask before deleting</string>
+    <string name="internal_viewer">Built-in image viewer</string>
+    <string name="internal_viewer_hint">Open images in Pyxis and swipe through the folder</string>
+    <string name="network_performance">Network &amp; speed</string>
+    <string name="smb_pipeline">Parallel requests</string>
+    <string name="smb_pipeline_hint">SMB requests in flight per file. More = faster on Wi-Fi, up to a point.</string>
+    <string name="smb_chunk">Request size</string>
+    <string name="smb_chunk_hint">Size of each read/write request (limited by the server)</string>
+    <string name="parallel_files">Files at once</string>
+    <string name="parallel_files_hint">Transfer several files simultaneously, great for many small files</string>
+    <string name="wifi_lock">Keep Wi-Fi at full speed</string>
+    <string name="wifi_lock_hint">Prevents Wi-Fi power saving during transfers</string>
+    <string name="smb_thumbnails">Thumbnails on network shares</string>
+    <string name="smb_thumbnails_hint">Loads image previews over the network (up to 20 MB per image)</string>
+    <string name="about">About</string>
+    <string name="about_text">Fast, modern file manager with SMB network shares. Source-available under the PolyForm Noncommercial license.</string>
+    <string name="source_code">Source code</string>
+
+    <plurals name="item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="delete_many">
+        <item quantity="one">%d item will be deleted. This can\'t be undone.</item>
+        <item quantity="other">%d items will be deleted. This can\'t be undone.</item>
+    </plurals>
+    <plurals name="conflict_text">
+        <item quantity="one">%d item with the same name already exists here.</item>
+        <item quantity="other">%d items with the same names already exist here.</item>
+    </plurals>
+    <plurals name="clip_copied">
+        <item quantity="one">%d item ready to paste</item>
+        <item quantity="other">%d items ready to paste</item>
+    </plurals>
+    <plurals name="clip_cut">
+        <item quantity="one">%d item ready to move</item>
+        <item quantity="other">%d items ready to move</item>
+    </plurals>
+    <plurals name="transfers_running">
+        <item quantity="one">%d transfer running</item>
+        <item quantity="other">%d transfers running</item>
+    </plurals>
+</resources>

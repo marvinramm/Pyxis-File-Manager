@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_transfers">Dateiübertragungen</string>
+
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
+    <string name="save">Speichern</string>
+    <string name="add">Hinzufügen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="remove">Entfernen</string>
+    <string name="create">Erstellen</string>
+    <string name="back">Zurück</string>
+    <string name="more">Mehr</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="settings">Einstellungen</string>
+    <string name="search">Suchen</string>
+    <string name="other">Sonstiges</string>
+    <string name="done">Fertig</string>
+    <string name="failed">Fehlgeschlagen</string>
+    <string name="cancelled">Abgebrochen</string>
+    <string name="queued">Wartet…</string>
+    <string name="calculating">Wird berechnet…</string>
+    <string name="show_all">Alle anzeigen</string>
+
+    <string name="welcome_title">Willkommen bei Pyxis</string>
+    <string name="welcome_text">Um deine Dateien zu verwalten, braucht Pyxis Zugriff auf alle Dateien dieses Geräts. Nichts verlässt dein Handy, außer du kopierst es selbst auf einen Server.</string>
+    <string name="grant_access">Zugriff erlauben</string>
+
+    <string name="internal_storage">Interner Speicher</string>
+    <string name="used_of">%1$s von %2$s belegt</string>
+    <string name="network">Netzwerk</string>
+    <string name="discover">Suchen</string>
+    <string name="bookmarks">Lesezeichen</string>
+    <string name="add_smb_title">Netzwerkfreigabe verbinden</string>
+    <string name="add_smb_text">Füge dein NAS, deinen PC oder Router hinzu (SMB / Windows-Freigabe), um Dateien mit voller Geschwindigkeit zu durchsuchen, zu streamen und zu übertragen.</string>
+    <string name="remove_server">Server entfernen?</string>
+    <string name="remove_server_text">%1$s und die gespeicherte Anmeldung werden aus Pyxis entfernt. Dateien auf dem Server bleiben unberührt.</string>
+    <string name="guest">Gast</string>
+    <string name="anonymous">Anonym</string>
+
+    <string name="cat_images">Bilder</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_documents">Dokumente</string>
+    <string name="cat_downloads">Downloads</string>
+    <string name="cat_apks">Apps</string>
+    <string name="cat_archives">Archive</string>
+    <string name="cat_recent">Zuletzt verwendet</string>
+    <string name="cat_large">Große Dateien</string>
+
+    <string name="empty_folder">Dieser Ordner ist leer</string>
+    <string name="no_results">Keine passenden Dateien</string>
+    <string name="search_in">In %1$s suchen</string>
+    <string name="search_subfolders">In Unterordnern suchen</string>
+    <string name="toggle_view">Ansicht wechseln</string>
+    <string name="sort">Sortieren</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_date">Änderungsdatum</string>
+    <string name="sort_size">Größe</string>
+    <string name="sort_type">Typ</string>
+    <string name="sort_ascending">Aufsteigend</string>
+    <string name="folders_first">Ordner zuerst</string>
+    <string name="show_hidden">Versteckte Dateien zeigen</string>
+    <string name="hide_hidden">Versteckte Dateien ausblenden</string>
+    <string name="add_bookmark">Lesezeichen setzen</string>
+    <string name="remove_bookmark">Lesezeichen entfernen</string>
+    <string name="new_folder">Neuer Ordner</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="copy">Kopieren</string>
+    <string name="cut">Verschieben</string>
+    <string name="share">Teilen</string>
+    <string name="delete">Löschen</string>
+    <string name="rename">Umbenennen</string>
+    <string name="compress">Komprimieren</string>
+    <string name="extract">Hier entpacken</string>
+    <string name="open_with">Öffnen mit</string>
+    <string name="show_in_folder">Im Ordner zeigen</string>
+    <string name="properties">Eigenschaften</string>
+    <string name="paste_here">Einfügen</string>
+    <string name="move_here">Hierher verschieben</string>
+    <string name="free_of">%1$s · %2$s frei</string>
+    <string name="network_share">Netzwerkfreigabe</string>
+    <string name="no_app_found">Keine App zum Öffnen dieser Datei gefunden</string>
+    <string name="invalid_name">Namen dürfen kein \\ / : * ? " &lt; &gt; | enthalten</string>
+    <string name="delete_title">Endgültig löschen?</string>
+    <string name="delete_one">„%1$s“ wird gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+
+    <string name="conflict_title">Dateien existieren bereits</string>
+    <string name="conflict_keep_both">Beide behalten (neue umbenennen)</string>
+    <string name="conflict_replace">Vorhandene ersetzen</string>
+    <string name="conflict_skip">Diese Dateien überspringen</string>
+
+    <string name="prop_location">Ort</string>
+    <string name="prop_server">Server</string>
+    <string name="prop_modified">Geändert</string>
+    <string name="prop_type">Typ</string>
+    <string name="prop_size">Größe</string>
+    <string name="prop_contains">Enthält</string>
+    <string name="prop_contains_value">%1$d Dateien, %2$d Ordner</string>
+
+    <string name="add_server">Netzwerkfreigabe hinzufügen</string>
+    <string name="edit_server">Netzwerkfreigabe bearbeiten</string>
+    <string name="host">Serveradresse</string>
+    <string name="display_name">Name</string>
+    <string name="port">Port</string>
+    <string name="share_optional">Freigabe (optional)</string>
+    <string name="share_hint">Leer lassen, um alle Freigaben des Servers zu sehen</string>
+    <string name="guest_login">Gastzugang</string>
+    <string name="guest_login_hint">Ohne Benutzername und Passwort anmelden</string>
+    <string name="username">Benutzername</string>
+    <string name="password">Passwort</string>
+    <string name="domain_optional">Domäne / Arbeitsgruppe (optional)</string>
+    <string name="encrypt">Verbindung verschlüsseln</string>
+    <string name="encrypt_hint">SMB-3-Verschlüsselung für fremde Netze. Auf den meisten Geräten langsamer.</string>
+    <string name="test_connection">Verbindung testen</string>
+    <string name="test_ok">Verbindung erfolgreich.</string>
+    <string name="test_ok_shares">Verbunden. Freigaben: %1$s</string>
+    <string name="discover_title">Server finden</string>
+    <string name="discover_scanning">Suche nach SMB-Servern in deinem Netzwerk…</string>
+    <string name="discover_done">Suche abgeschlossen.</string>
+    <string name="discover_none">Keine Server gefunden. Prüfe, ob du im selben WLAN bist, oder füge den Server über seine Adresse hinzu.</string>
+
+    <string name="transfers">Übertragungen</string>
+    <string name="clear_finished">Abgeschlossene entfernen</string>
+    <string name="no_transfers">Keine Übertragungen</string>
+    <string name="cancel_all">Alle abbrechen</string>
+    <string name="transfers_finishing">Wird abgeschlossen…</string>
+    <string name="job_copy">Kopieren</string>
+    <string name="job_move">Verschieben</string>
+    <string name="job_delete">Löschen</string>
+    <string name="job_compress">Komprimieren</string>
+    <string name="job_extract">Entpacken</string>
+    <string name="job_open">Herunterladen</string>
+    <string name="done_summary">%1$s in %2$s · ⌀ %3$s</string>
+
+    <string name="appearance">Darstellung</string>
+    <string name="theme">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="dynamic_color">Dynamische Farben</string>
+    <string name="dynamic_color_hint">Farben aus deinem Hintergrundbild verwenden</string>
+    <string name="accent_color">Akzentfarbe</string>
+    <string name="custom_hue">Eigene Farbe</string>
+    <string name="pure_black">Reines Schwarz</string>
+    <string name="pure_black_hint">Echter schwarzer Hintergrund im Dunkelmodus, spart Strom bei OLED-Displays</string>
+    <string name="corners">Ecken</string>
+    <string name="corners_sharp">Kantig</string>
+    <string name="corners_rounded">Abgerundet</string>
+    <string name="corners_extra">Sehr rund</string>
+    <string name="density">Listendichte</string>
+    <string name="density_comfortable">Komfortabel</string>
+    <string name="density_compact">Kompakt</string>
+    <string name="default_view">Ansicht</string>
+    <string name="view_list">Liste</string>
+    <string name="view_grid">Raster</string>
+    <string name="grid_columns">Rasterspalten</string>
+    <string name="files">Dateien</string>
+    <string name="show_hidden_files">Versteckte Dateien zeigen</string>
+    <string name="confirm_delete">Vor dem Löschen fragen</string>
+    <string name="internal_viewer">Integrierter Bildbetrachter</string>
+    <string name="internal_viewer_hint">Bilder in Pyxis öffnen und durch den Ordner wischen</string>
+    <string name="network_performance">Netzwerk &amp; Geschwindigkeit</string>
+    <string name="smb_pipeline">Parallele Anfragen</string>
+    <string name="smb_pipeline_hint">Gleichzeitige SMB-Anfragen pro Datei. Mehr = schneller im WLAN, bis zu einem gewissen Punkt.</string>
+    <string name="smb_chunk">Anfragegröße</string>
+    <string name="smb_chunk_hint">Größe jeder Lese-/Schreibanfrage (vom Server begrenzt)</string>
+    <string name="parallel_files">Dateien gleichzeitig</string>
+    <string name="parallel_files_hint">Mehrere Dateien parallel übertragen, ideal für viele kleine Dateien</string>
+    <string name="wifi_lock">WLAN auf voller Leistung halten</string>
+    <string name="wifi_lock_hint">Verhindert WLAN-Energiesparen während Übertragungen</string>
+    <string name="smb_thumbnails">Vorschaubilder auf Netzwerkfreigaben</string>
+    <string name="smb_thumbnails_hint">Lädt Bildvorschauen über das Netzwerk (bis 20 MB pro Bild)</string>
+    <string name="about">Über</string>
+    <string name="about_text">Schneller, moderner Dateimanager mit SMB-Netzwerkfreigaben. Quelloffen unter der PolyForm-Noncommercial-Lizenz.</string>
+    <string name="source_code">Quellcode</string>
+
+    <plurals name="item_count">
+        <item quantity="one">%d Element</item>
+        <item quantity="other">%d Elemente</item>
+    </plurals>
+    <plurals name="items_selected">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <plurals name="delete_many">
+        <item quantity="one">%d Element wird gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+        <item quantity="other">%d Elemente werden gelöscht. Das kann nicht rückgängig gemacht werden.</item>
+    </plurals>
+    <plurals name="conflict_text">
+        <item quantity="one">%d Element mit gleichem Namen ist hier bereits vorhanden.</item>
+        <item quantity="other">%d Elemente mit gleichem Namen sind hier bereits vorhanden.</item>
+    </plurals>
+    <plurals name="clip_copied">
+        <item quantity="one">%d Element zum Einfügen bereit</item>
+        <item quantity="other">%d Elemente zum Einfügen bereit</item>
+    </plurals>
+    <plurals name="clip_cut">
+        <item quantity="one">%d Element zum Verschieben bereit</item>
+        <item quantity="other">%d Elemente zum Verschieben bereit</item>
+    </plurals>
+    <plurals name="transfers_running">
+        <item quantity="one">%d Übertragung läuft</item>
+        <item quantity="other">%d Übertragungen laufen</item>
+    </plurals>
+</resources>

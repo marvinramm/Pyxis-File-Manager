@@ -1,0 +1,429 @@
+package app.pyxis.files.transfer
+
+import android.content.Context
+import android.content.Intent
+import android.media.MediaScannerConnection
+import androidx.core.content.ContextCompat
+import app.pyxis.files.Graph
+import app.pyxis.files.core.FileItem
+import app.pyxis.files.core.FileSource
+import app.pyxis.files.core.LocalSource
+import app.pyxis.files.core.Location
+import app.pyxis.files.core.pump
+import app.pyxis.files.smb.SmbSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlin.coroutines.coroutineContext
+
+enum class JobKind { COPY, MOVE, DELETE, COMPRESS, EXTRACT, OPEN }
+enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
+enum class ConflictPolicy { REPLACE, SKIP, KEEP_BOTH }
+
+data class JobProgress(
+    val state: JobState = JobState.QUEUED,
+    val bytesDone: Long = 0,
+    val bytesTotal: Long = 0,
+    val filesDone: Int = 0,
+    val filesTotal: Int = 0,
+    val current: String = "",
+    val bytesPerSecond: Double = 0.0,
+    val error: String? = null,
+    val startedAt: Long = 0,
+    val finishedAt: Long = 0,
+) {
+    val fraction: Float
+        get() = when {
+            bytesTotal > 0 -> (bytesDone.toFloat() / bytesTotal).coerceIn(0f, 1f)
+            filesTotal > 0 -> (filesDone.toFloat() / filesTotal).coerceIn(0f, 1f)
+            else -> 0f
+        }
+    val etaSeconds: Long
+        get() = if (bytesPerSecond > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / bytesPerSecond).toLong() else -1
+    val isActive: Boolean get() = state == JobState.QUEUED || state == JobState.RUNNING
+}
+
+class TransferJob(
+    val id: Int,
+    val kind: JobKind,
+    val items: List<FileItem>,
+    val target: Location?,
+    val targetLabel: String,
+) {
+    internal val _progress = MutableStateFlow(JobProgress())
+    val progress: StateFlow<JobProgress> = _progress.asStateFlow()
+    internal var job: Job? = null
+    /** For [JobKind.OPEN]: the downloaded local file. */
+    internal val result = CompletableDeferred<File>()
+
+    val title: String get() = if (items.size == 1) items[0].name else "${items.size} items"
+}
+
+/**
+ * Runs copy / move / delete / zip jobs in the background with live progress. A foreground
+ * [TransferService] keeps the process alive while anything is running.
+ */
+class TransferManager(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ids = AtomicInteger(1)
+    private val _jobs = MutableStateFlow<List<TransferJob>>(emptyList())
+    val jobs: StateFlow<List<TransferJob>> = _jobs.asStateFlow()
+
+    /** Copy jobs share bandwidth; two at a time keeps both moving without thrashing. */
+    private val lanes = Semaphore(2)
+
+    private val _events = MutableStateFlow<Pair<Int, Location?>>(0 to null)
+    /** Bumped whenever a job finished; carries the folder that changed so browsers can refresh. */
+    val changes: StateFlow<Pair<Int, Location?>> = _events.asStateFlow()
+
+    val activeCount: Int get() = _jobs.value.count { it.progress.value.isActive }
+
+    private fun enqueue(kind: JobKind, items: List<FileItem>, target: Location?, label: String, body: suspend (TransferJob) -> Unit): TransferJob {
+        val job = TransferJob(ids.getAndIncrement(), kind, items, target, label)
+        _jobs.update { it + job }
+        job.job = scope.launch {
+            val laneBound = kind == JobKind.COPY || kind == JobKind.MOVE
+            try {
+                if (laneBound) lanes.withPermit { run(job, body) } else run(job, body)
+            } finally {
+                val changed = target ?: items.firstOrNull()?.location?.parent
+                _events.update { (n, _) -> (n + 1) to changed }
+            }
+        }
+        startService()
+        return job
+    }
+
+    private suspend fun run(job: TransferJob, body: suspend (TransferJob) -> Unit) {
+        job._progress.update { it.copy(state = JobState.RUNNING, startedAt = System.currentTimeMillis()) }
+        try {
+            body(job)
+            job._progress.update { it.copy(state = JobState.DONE, finishedAt = System.currentTimeMillis(), bytesPerSecond = 0.0) }
+        } catch (e: CancellationException) {
+            job._progress.update { it.copy(state = JobState.CANCELLED, finishedAt = System.currentTimeMillis()) }
+            job.result.cancel()
+        } catch (e: Throwable) {
+            job._progress.update {
+                it.copy(state = JobState.FAILED, error = e.message ?: e.javaClass.simpleName, finishedAt = System.currentTimeMillis())
+            }
+            job.result.completeExceptionally(e)
+        }
+    }
+
+    private fun startService() {
+        runCatching { ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java)) }
+    }
+
+    fun cancel(id: Int) {
+        _jobs.value.firstOrNull { it.id == id }?.job?.cancel()
+    }
+
+    fun clearFinished() = _jobs.update { list -> list.filter { it.progress.value.isActive } }
+
+    // ---------------------------------------------------------------- copy / move
+
+    fun copy(items: List<FileItem>, destination: Location, move: Boolean, policy: ConflictPolicy): TransferJob =
+        enqueue(if (move) JobKind.MOVE else JobKind.COPY, items, destination, destination.name.ifEmpty { "/" }) { job ->
+            copyJob(job, items, destination, move, policy)
+        }
+
+    private data class Planned(val src: FileItem, val dst: Location)
+
+    private suspend fun copyJob(job: TransferJob, items: List<FileItem>, destination: Location, move: Boolean, policy: ConflictPolicy) {
+        val dstSource = Graph.source(destination)
+        val settings = Graph.settings.value
+        val files = mutableListOf<Planned>()
+        val dirs = mutableListOf<Location>()
+        val movedByRename = mutableListOf<FileItem>()
+        val toDeleteAfter = mutableListOf<FileItem>()
+
+        for (item in items) {
+            coroutineContext.ensureActive()
+            if (destination.isSameOrInside(item.location)) throw IllegalArgumentException("Cannot copy a folder into itself")
+            var target = destination.child(item.name)
+            val existing = dstSource.stat(target.path)
+            if (existing != null) {
+                if (target == item.location && !move) target = uniqueName(dstSource, destination, item.name)
+                else when (policy) {
+                    ConflictPolicy.SKIP -> continue
+                    ConflictPolicy.KEEP_BOTH -> target = uniqueName(dstSource, destination, item.name)
+                    ConflictPolicy.REPLACE -> if (target == item.location) continue
+                        else if (!item.isDirectory || !existing.isDirectory) dstSource.delete(target.path)
+                }
+            }
+            val srcSource = Graph.source(item.location)
+            // Fast path: a move within one source is just a rename.
+            if (move && srcSource.id == dstSource.id && dstSource.stat(target.path) == null &&
+                runCatching { srcSource.move(item.location.path, target.path) }.getOrDefault(false)
+            ) {
+                movedByRename += item
+                continue
+            }
+            job._progress.update { it.copy(current = "Scanning ${item.name}") }
+            plan(srcSource, item, target, files, dirs)
+            if (move) toDeleteAfter += item
+        }
+
+        val total = files.sumOf { it.src.size }
+        job._progress.update { it.copy(bytesTotal = total, filesTotal = files.size + movedByRename.size, filesDone = movedByRename.size) }
+
+        dirs.forEach { dstSource.mkdir(it.path) }
+
+        val done = AtomicLong(0)
+        val filesDone = AtomicInteger(movedByRename.size)
+        val chunk = settings.smbChunkKb.coerceIn(64, 8192) * 1024
+        val depth = settings.smbPipeline.coerceIn(1, 16)
+        val workers = settings.parallelFiles.coerceIn(1, 8)
+        val scanned = mutableListOf<String>()
+
+        withWifiLock(settings.keepWifiAwake) {
+            coroutineScope {
+                val ticker = launch { tick(job, done) }
+                val queue = Channel<Planned>(Channel.UNLIMITED)
+                files.sortedByDescending { it.src.size }.forEach { queue.trySend(it) }
+                queue.close()
+                val workerJobs = (1..workers).map {
+                    launch(Dispatchers.IO) {
+                        for (p in queue) {
+                            ensureActive()
+                            job._progress.update { it.copy(current = p.src.name) }
+                            copyFile(p.src, p.dst, chunk, depth, done)
+                            filesDone.incrementAndGet()
+                            job._progress.update { it.copy(filesDone = filesDone.get()) }
+                            if (!p.dst.isSmb) synchronized(scanned) { scanned += p.dst.path }
+                        }
+                    }
+                }
+                workerJobs.forEach { it.join() }
+                ticker.cancel()
+            }
+        }
+        job._progress.update { it.copy(bytesDone = done.get(), current = "") }
+
+        for (item in toDeleteAfter) Graph.source(item.location).delete(item.location.path)
+        val scan = scanned + movedByRename.filter { !it.location.isSmb }.map { it.location.path }
+        if (scan.isNotEmpty()) MediaScannerConnection.scanFile(context, scan.toTypedArray(), null, null)
+    }
+
+    private suspend fun plan(src: FileSource, item: FileItem, target: Location, files: MutableList<Planned>, dirs: MutableList<Location>) {
+        coroutineContext.ensureActive()
+        if (item.isDirectory) {
+            dirs += target
+            for (child in src.list(item.location.path)) plan(src, child, target.child(child.name), files, dirs)
+        } else {
+            val sized = if (item.size <= 0) src.stat(item.location.path) ?: item else item
+            files += Planned(sized, target)
+        }
+    }
+
+    private suspend fun uniqueName(source: FileSource, dir: Location, name: String): Location {
+        val base = name.substringBeforeLast('.', name)
+        val ext = if (name.contains('.') && !name.startsWith('.')) "." + name.substringAfterLast('.') else ""
+        val stem = if (ext.isEmpty()) name else base
+        var i = 1
+        while (true) {
+            val candidate = dir.child("$stem ($i)$ext")
+            if (source.stat(candidate.path) == null) return candidate
+            i++
+        }
+    }
+
+    private suspend fun tick(job: TransferJob, done: AtomicLong) {
+        var lastBytes = done.get()
+        var lastTime = System.nanoTime()
+        var speed = 0.0
+        while (coroutineContext.isActive) {
+            delay(400)
+            val now = System.nanoTime()
+            val bytes = done.get()
+            val instant = (bytes - lastBytes) / ((now - lastTime) / 1e9)
+            speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3
+            lastBytes = bytes
+            lastTime = now
+            job._progress.update { it.copy(bytesDone = bytes, bytesPerSecond = speed) }
+        }
+    }
+
+    /** Copies one file using the fastest path available for the pair of sources. */
+    private suspend fun copyFile(src: FileItem, dst: Location, chunk: Int, depth: Int, done: AtomicLong) {
+        val srcSource = Graph.source(src.location)
+        val dstSource = Graph.source(dst)
+        val ctx = coroutineContext
+        try {
+            when {
+                srcSource is LocalSource && dstSource is LocalSource -> {
+                    srcSource.fastCopy(src.location.path, dst.path, { done.addAndGet(it) }, { !ctx.isActive })
+                    return
+                }
+                srcSource is SmbSource && srcSource === dstSource && srcSource.serverSideCopy(src.location.path, dst.path) -> {
+                    done.addAndGet(src.size)
+                    return
+                }
+            }
+            val reader = srcSource.openReader(src.location.path, chunk, depth)
+            reader.use {
+                dstSource.openWriter(dst.path, reader.size, chunk, depth).use { writer ->
+                    pump(reader, writer, { ctx.isActive }) { done.addAndGet(it) }
+                }
+            }
+            when (dstSource) {
+                is LocalSource -> File(dst.path).setLastModified(src.lastModified)
+                is SmbSource -> if (src.lastModified > 0) dstSource.setLastModified(dst.path, src.lastModified)
+            }
+        } catch (e: Throwable) {
+            // Never leave half-written files behind.
+            withContext(kotlinx.coroutines.NonCancellable) { runCatching { dstSource.delete(dst.path) } }
+            throw e
+        }
+    }
+
+    private inline fun <T> withWifiLock(enabled: Boolean, block: () -> T): T {
+        val lock = if (enabled) WifiLocks.acquire(context) else null
+        try {
+            return block()
+        } finally {
+            lock?.let { WifiLocks.release(it) }
+        }
+    }
+
+    // ---------------------------------------------------------------- delete
+
+    fun delete(items: List<FileItem>): TransferJob =
+        enqueue(JobKind.DELETE, items, null, items.firstOrNull()?.location?.parent?.name ?: "") { job ->
+            job._progress.update { it.copy(filesTotal = items.size) }
+            items.forEachIndexed { i, item ->
+                coroutineContext.ensureActive()
+                job._progress.update { it.copy(current = item.name) }
+                Graph.source(item.location).delete(item.location.path)
+                job._progress.update { it.copy(filesDone = i + 1) }
+            }
+            val local = items.filter { !it.location.isSmb }.map { it.location.path }
+            if (local.isNotEmpty()) MediaScannerConnection.scanFile(context, local.toTypedArray(), null, null)
+        }
+
+    // ---------------------------------------------------------------- zip
+
+    fun compress(items: List<FileItem>, zip: Location): TransferJob =
+        enqueue(JobKind.COMPRESS, items, zip.parent, zip.name) { job ->
+            val entries = mutableListOf<Pair<FileItem, String>>()
+            suspend fun walk(item: FileItem, prefix: String) {
+                val name = prefix + item.name
+                if (item.isDirectory) {
+                    entries += item to "$name/"
+                    Graph.source(item.location).list(item.location.path).forEach { walk(it, "$name/") }
+                } else entries += item to name
+            }
+            items.forEach { walk(it, "") }
+            job._progress.update { it.copy(bytesTotal = entries.sumOf { e -> e.first.size }, filesTotal = entries.size) }
+            val out = File(zip.path)
+            try {
+                ZipOutputStream(out.outputStream().buffered(1 shl 16)).use { zos ->
+                    var bytes = 0L
+                    entries.forEachIndexed { i, (item, name) ->
+                        coroutineContext.ensureActive()
+                        zos.putNextEntry(ZipEntry(name).apply { time = item.lastModified })
+                        if (!item.isDirectory) {
+                            Graph.source(item.location).openInputStream(item.location.path).use { input ->
+                                val buf = ByteArray(1 shl 16)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    zos.write(buf, 0, n)
+                                    bytes += n
+                                }
+                            }
+                        }
+                        zos.closeEntry()
+                        job._progress.update { it.copy(filesDone = i + 1, bytesDone = bytes, current = item.name) }
+                    }
+                }
+            } catch (e: Throwable) {
+                out.delete()
+                throw e
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(out.path), null, null)
+        }
+
+    fun extract(archive: FileItem, destination: Location): TransferJob =
+        enqueue(JobKind.EXTRACT, listOf(archive), destination, destination.name) { job ->
+            val root = File(destination.path).canonicalFile
+            job._progress.update { it.copy(bytesTotal = archive.size) }
+            var read = 0L
+            ZipInputStream(Graph.source(archive.location).openInputStream(archive.location.path).buffered(1 shl 16)).use { zis ->
+                var count = 0
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val entry = zis.nextEntry ?: break
+                    val out = File(root, entry.name).canonicalFile
+                    // Zip-slip protection: never write outside the target folder.
+                    if (!out.path.startsWith(root.path + File.separator) && out != root) continue
+                    if (entry.isDirectory) out.mkdirs() else {
+                        out.parentFile?.mkdirs()
+                        out.outputStream().buffered(1 shl 16).use { os ->
+                            val buf = ByteArray(1 shl 16)
+                            while (true) {
+                                val n = zis.read(buf)
+                                if (n < 0) break
+                                os.write(buf, 0, n)
+                                read += n
+                            }
+                        }
+                        if (entry.time > 0) out.setLastModified(entry.time)
+                    }
+                    count++
+                    job._progress.update { it.copy(filesDone = count, current = entry.name, bytesDone = minOf(read, archive.size)) }
+                }
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(root.path), null, null)
+        }
+
+    // ---------------------------------------------------------------- open from network
+
+    /** Downloads a network file into the cache so other apps can open it. */
+    fun downloadForOpen(item: FileItem): TransferJob {
+        val dir = File(context.cacheDir, "open/" + item.location.sourceId.hashCode().toUInt().toString(16) +
+            "/" + item.location.path.substringBeforeLast('/').hashCode().toUInt().toString(16))
+        val target = File(dir, item.name)
+        return enqueue(JobKind.OPEN, listOf(item), Location.local(dir.path), item.name) { job ->
+            if (target.exists() && target.length() == item.size && target.lastModified() >= item.lastModified) {
+                job.result.complete(target)
+                return@enqueue
+            }
+            dir.mkdirs()
+            job._progress.update { it.copy(bytesTotal = item.size, filesTotal = 1) }
+            val s = Graph.settings.value
+            val done = AtomicLong(0)
+            coroutineScope {
+                val ticker = launch { tick(job, done) }
+                copyFile(item, Location.local(target.path), s.smbChunkKb * 1024, s.smbPipeline, done)
+                ticker.cancel()
+            }
+            job._progress.update { it.copy(filesDone = 1, bytesDone = done.get()) }
+            job.result.complete(target)
+        }
+    }
+
+    suspend fun await(job: TransferJob): File = job.result.await()
+}

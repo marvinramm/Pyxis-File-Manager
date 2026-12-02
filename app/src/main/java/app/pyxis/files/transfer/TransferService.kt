@@ -1,0 +1,126 @@
+package app.pyxis.files.transfer
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import app.pyxis.files.Graph
+import app.pyxis.files.MainActivity
+import app.pyxis.files.PyxisApp
+import app.pyxis.files.R
+import app.pyxis.files.core.Format
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Keeps transfers running while the app is in the background and shows their progress. */
+class TransferService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, build(), type)
+        wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pyxis:transfers")
+            .apply { setReferenceCounted(false); acquire(6 * 3600_000L) }
+        scope.launch {
+            val nm = getSystemService(NotificationManager::class.java)
+            var idleTicks = 0
+            while (isActive) {
+                delay(1000)
+                if (Graph.transfers.activeCount == 0) {
+                    if (++idleTicks >= 2) break
+                } else {
+                    idleTicks = 0
+                    nm.notify(NOTIFICATION_ID, build())
+                }
+            }
+            stopSelf()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL_ALL) {
+            Graph.transfers.jobs.value.forEach { Graph.transfers.cancel(it.id) }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun build(): Notification {
+        val active = Graph.transfers.jobs.value.filter { it.progress.value.isActive }
+        val bytesDone = active.sumOf { it.progress.value.bytesDone }
+        val bytesTotal = active.sumOf { it.progress.value.bytesTotal }
+        val speed = active.sumOf { it.progress.value.bytesPerSecond }
+        val first = active.firstOrNull()
+        val title = when {
+            active.isEmpty() -> getString(R.string.transfers_finishing)
+            active.size == 1 -> first!!.title
+            else -> resources.getQuantityString(R.plurals.transfers_running, active.size, active.size)
+        }
+        val text = if (bytesTotal > 0) "${Format.size(bytesDone)} / ${Format.size(bytesTotal)} · ${Format.speed(speed)}"
+        else first?.progress?.value?.current.orEmpty()
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TRANSFERS, true)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val cancel = PendingIntent.getService(
+            this, 1, Intent(this, TransferService::class.java).setAction(ACTION_CANCEL_ALL), PendingIntent.FLAG_IMMUTABLE
+        )
+        val percent = if (bytesTotal > 0) (bytesDone * 100 / bytesTotal).toInt() else 0
+        return NotificationCompat.Builder(this, PyxisApp.CHANNEL_TRANSFERS)
+            .setSmallIcon(R.drawable.ic_stat_transfer)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setProgress(100, percent, bytesTotal <= 0)
+            .setContentIntent(open)
+            .addAction(0, getString(R.string.cancel_all), cancel)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        wakeLock?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val NOTIFICATION_ID = 42
+        private const val ACTION_CANCEL_ALL = "app.pyxis.files.CANCEL_ALL"
+    }
+}
+
+/** High-performance Wi-Fi lock: stops the radio from entering power save during transfers. */
+object WifiLocks {
+    fun acquire(context: Context): WifiManager.WifiLock? = runCatching {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        @Suppress("DEPRECATION")
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        wm.createWifiLock(mode, "pyxis:transfer").apply { setReferenceCounted(false); acquire() }
+    }.getOrNull()
+
+    fun release(lock: WifiManager.WifiLock) {
+        runCatching { if (lock.isHeld) lock.release() }
+    }
+}

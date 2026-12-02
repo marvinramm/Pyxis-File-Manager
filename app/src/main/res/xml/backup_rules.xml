@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Saved SMB passwords are encrypted with a device-bound key and are useless elsewhere. -->
+    <exclude domain="file" path="servers.json" />
+</full-backup-content>
