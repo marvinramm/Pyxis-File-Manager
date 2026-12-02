@@ -3,6 +3,7 @@ package app.pyxis.files.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,6 +124,31 @@ fun SettingsScreen() {
                 }
             }
             item {
+                Section(stringResource(R.string.language)) {
+                    // Android 13+: per-app language in the system settings. Default = system language, fallback English.
+                    val perApp = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    val current = context.resources.configuration.locales[0]
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.language)) },
+                        supportingContent = {
+                            Text(
+                                if (perApp) current.getDisplayName(current).replaceFirstChar { it.uppercase() }
+                                else stringResource(R.string.language_hint_old)
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Rounded.Language, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = if (perApp) Modifier.clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:" + context.packageName))
+                                )
+                            }
+                        } else Modifier,
+                    )
+                }
+            }
+            item {
                 Section(stringResource(R.string.files)) {
                     SwitchRow(stringResource(R.string.show_hidden_files), null, s.showHidden) { v -> set { it.copy(showHidden = v) } }
                     SwitchRow(stringResource(R.string.folders_first), null, s.sort.foldersFirst) { v -> set { it.copy(sort = it.sort.copy(foldersFirst = v)) } }
@@ -146,7 +173,7 @@ fun SettingsScreen() {
                 Section(stringResource(R.string.about)) {
                     ListItem(
                         headlineContent = { Text("${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}") },
-                        supportingContent = { Text(stringResource(R.string.about_text)) },
+                        supportingContent = { Text(stringResource(R.string.about_text) + "\n" + stringResource(R.string.copyright)) },
                         leadingContent = { Icon(Icons.Rounded.Info, null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )

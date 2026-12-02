@@ -34,7 +34,7 @@
 - [Development](#development)
 - [License](#license)
 
-> 🌍 The app is available in **English and German** and follows your phone's system language.
+> 🌍 The app is available in **English, German, French, Spanish, Italian, Dutch, Portuguese and Polish**. It follows your phone's system language and falls back to English.
 
 > *Pyxis* (Greek πυξίς) means "small box" and is also the name of a constellation – a small, fast container for all your files, local and in your network.
 
@@ -214,10 +214,18 @@ Disable battery optimization for Pyxis (*Settings → Apps → Pyxis → Battery
 |---|---|
 | 🇬🇧 English | default (also used for all other system languages) |
 | 🇩🇪 German | |
+| 🇫🇷 French | |
+| 🇪🇸 Spanish | |
+| 🇮🇹 Italian | |
+| 🇳🇱 Dutch | |
+| 🇵🇹 Portuguese | |
+| 🇵🇱 Polish | |
 
-On **Android 13+** you can pick a different language just for Pyxis: *Settings → Apps → Pyxis → Language*.
+Pyxis automatically uses your phone's **system language**. If it isn't one of the languages above, the app is shown in **English**.
 
-**Adding a language:** copy `app/src/main/res/values/strings.xml` to `values-<code>/strings.xml`, translate the texts (keep placeholders like `%1$s` and `%d`), and add the code to `resourceConfigurations` in `app/build.gradle.kts`.
+On **Android 13+** you can pick a different language just for Pyxis: *Settings → Language* inside the app, or *Android settings → Apps → Pyxis → Language*.
+
+**Adding a language:** copy `app/src/main/res/values/strings.xml` to `values-<code>/strings.xml` (e.g. `values-tr`), translate the texts (keep placeholders like `%1$s` and `%d`), and add the code to `resourceConfigurations` in `app/build.gradle.kts`. Corrections to existing translations are very welcome.
 
 ## Development
 
@@ -275,7 +283,7 @@ If you share Pyxis or anything based on it (a fork, a modified app, code you cop
 2. **Name the original project and author** in a visible place, e.g. your README and the app's *About* screen:
 
    ```text
-   Based on Pyxis File Manager by marvinramm – https://github.com/marvinramm/Pyxis-File-Manager
+   Based on Pyxis File Manager by Marvin Ramm – https://github.com/marvinramm/Pyxis-File-Manager
    Licensed under the PolyForm Noncommercial License 1.0.0
    ```
 3. **Not pass it off as your own** original work, and make clear that your version is modified.
@@ -292,7 +300,7 @@ Licenses like MIT, Apache or GPL (OSI "open source") always allow commercial use
 
 [smbj](https://github.com/hierynomus/smbj) (Apache 2.0), [Bouncy Castle](https://www.bouncycastle.org/) (MIT), AndroidX / Jetpack Compose (Apache 2.0), Kotlin (Apache 2.0). Their licenses apply to those components.
 
-Copyright © 2026 marvinramm
+Copyright © 2026 Marvin Ramm
 
 ---
 

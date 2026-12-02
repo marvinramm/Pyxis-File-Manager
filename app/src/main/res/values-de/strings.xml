@@ -176,6 +176,8 @@
     <string name="about">Über</string>
     <string name="about_text">Schneller, moderner Dateimanager mit SMB-Netzwerkfreigaben. Quelloffen unter der PolyForm-Noncommercial-Lizenz.</string>
     <string name="source_code">Quellcode</string>
+    <string name="language">Sprache</string>
+    <string name="language_hint_old">Folgt der Sprache deines Handys</string>
 
     <plurals name="item_count">
         <item quantity="one">%d Element</item>

@@ -16,7 +16,7 @@ android {
         versionName = "1.0.0"
 
         // Only the languages Pyxis is translated into (also strips library translations).
-        resourceConfigurations += listOf("en", "de")
+        resourceConfigurations += listOf("en", "de", "fr", "es", "it", "nl", "pt", "pl")
     }
 
     signingConfigs {

@@ -26,6 +26,6 @@ Commercial licenses are arranged individually. Depending on the use case, the op
 
 ## Contact
 
-Get in touch with the author via GitHub: <https://github.com/marvinramm>
+Get in touch with the author, Marvin Ramm, via GitHub: <https://github.com/marvinramm>
 
 Please briefly describe what you want to do with Pyxis, the expected scale (users/devices), and how you plan to make money with it.
