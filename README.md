@@ -65,7 +65,8 @@
 
 **Local files**
 - 📊 **Storage overview** on the home screen, plus SD cards and USB drives. Tap it for the **storage analysis**.
-- 🔬 **Storage analysis**: exact usage per file type, a drill-down of all folders sorted by size, the 100 largest files, and a **duplicate finder** (content-verified with SHA-256) that shows how much space you can free.
+- 🔬 **Storage analysis**: exact usage per file type (other files by extension, hidden folders by name), a drill-down of all folders sorted by size, the 100 largest files, and a **duplicate finder** (content-verified with SHA-256) that shows how much space you can free.
+- 📱 **Apps & system breakdown**: with *Usage access* allowed, Pyxis splits the space outside your files into installed apps, app data, app cache and the Android system, and lists every app with its sizes, just like Android's storage settings.
 - 🗑️ **Trash**: deleted local files can be restored for 30 days, then they're removed automatically. *Delete permanently* is always one tap away.
 - 🗂️ **Categories**: images, videos, audio, documents, apps (APKs), archives, large and recent files. Images, videos & co. are **grouped by folder** like albums (switchable to a flat list).
 - ⚡ **Quick access** to phone storage, Downloads, Camera and Trash; **bookmarks** for your favorite folders (local or network).
@@ -193,6 +194,8 @@ Pyxis has **no analytics, no ads and no tracking**. It only connects to the serv
 | Internet, network & Wi-Fi state | Connect to SMB servers, scan the local network |
 | Wake lock, foreground service, notifications | Keep transfers running in the background and show their progress |
 | Install packages | Install APK files you open in Pyxis |
+| Usage access (optional, granted in system settings) | Read how much space each app, its data and cache use for the storage analysis. Pyxis reads storage sizes only. |
+| Query all packages | List all installed apps in the storage analysis |
 
 Saved passwords are encrypted with an AES key that lives in the Android Keystore and never leaves the device. They are excluded from Android backups.
 

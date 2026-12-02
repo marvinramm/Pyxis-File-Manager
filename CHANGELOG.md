@@ -4,6 +4,14 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **Storage analysis: apps & system broken down.** With "Usage access" allowed, the former "System, apps & hidden data" block is split into installed apps, app data, app cache and the Android system.
+- New **Apps** tab in the storage analysis: every app with its app, data and cache size; tap to open the app info (e.g. to clear the cache).
+- **Hidden folders** (like `.thumbnails`) are shown as their own category, expandable to see which folders they are.
+- **Other files** can be expanded to see their size per file extension.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added
@@ -43,6 +51,7 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.1.0...HEAD
+[Unreleased]: ../../compare/v1.2.0...HEAD
+[1.2.0]: ../../releases/tag/v1.2.0
 [1.1.0]: ../../releases/tag/v1.1.0
 [1.0.0]: ../../releases/tag/v1.0.0

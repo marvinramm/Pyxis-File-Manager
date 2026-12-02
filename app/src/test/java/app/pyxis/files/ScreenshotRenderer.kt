@@ -231,6 +231,8 @@ class ScreenshotRenderer {
         repeat(12) { sparse("Pictures/Screenshots/Screenshot_$it.png", 6 * mb) }
         sparse("Documents/Projects/Report.pdf", 80 * mb); sparse("Android/media/com.whatsapp/Media/video.mp4", 2 * gb + 300 * mb)
         sparse("Download/Pyxis-1.0.0.apk", 3 * mb)
+        repeat(20) { sparse("DCIM/.thumbnails/thumb_$it.jpg", 40 * mb) }
+        sparse("Documents/backup.db", 900 * mb)
         val vol = Volume("Internal storage", root.absolutePath, free = 61 * gb, total = 238 * gb, primary = true)
         val state = app.pyxis.files.ui.analyzer.AnalyzerState(vol)
         shoot("analyzer", base.copy(accent = 0xFF4F46E5)) { app.pyxis.files.ui.analyzer.AnalyzerScreen(state) }

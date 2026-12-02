@@ -235,7 +235,7 @@
     <string name="scan_summary">%1$s fichiers dans %2$s dossiers, analysés en %3$s s</string>
     <string name="show_all_files">Afficher tous les fichiers</string>
     <string name="storage_analysis">Analyse du stockage</string>
-    <string name="system_and_apps">Système, applis et données cachées</string>
+    <string name="system_and_apps">Système et applis</string>
     <string name="tab_duplicates">Doublons</string>
     <string name="tab_folders">Dossiers</string>
     <string name="tab_largest">Plus gros fichiers</string>
@@ -258,4 +258,19 @@
         <item quantity="many">%d jours restants</item>
         <item quantity="other">%d jours restants</item>
     </plurals>
+    <string name="tab_apps">Applis</string>
+    <string name="apps_installed">Applis installées</string>
+    <string name="app_data">Données des applis</string>
+    <string name="app_cache">Cache des applis</string>
+    <string name="system_os">Système Android</string>
+    <string name="section_files">Fichiers</string>
+    <string name="section_apps_system">Applis et système</string>
+    <string name="no_extension">Sans extension</string>
+    <string name="usage_access_title">Voir les applis et le système en détail</string>
+    <string name="usage_access_text">Android n\'indique la place occupée par chaque appli, ses données et son cache que si vous autorisez l\'« accès aux données d\'utilisation » pour Pyxis. Pyxis lit uniquement les tailles de stockage.</string>
+    <string name="grant_usage_access">Autoriser l\'accès aux données d\'utilisation</string>
+    <string name="apps_internal_only">Les tailles des applis ne sont disponibles que pour le stockage interne.</string>
+    <string name="apps_summary">%1$d applis · %2$s</string>
+    <string name="app_sizes">Appli %1$s · Données %2$s · Cache %3$s</string>
+    <string name="hidden_folders">Dossiers cachés</string>
 </resources>

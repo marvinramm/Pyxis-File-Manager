@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Card
@@ -36,7 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -53,6 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +71,8 @@ import app.pyxis.files.core.Format
 import app.pyxis.files.core.ScanResult
 import app.pyxis.files.core.StorageScanner
 import app.pyxis.files.core.Location
+import app.pyxis.files.media.AppStorage
+import app.pyxis.files.media.AppStorageSummary
 import app.pyxis.files.media.Volume
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.components.DeleteDialog
@@ -100,8 +107,29 @@ class AnalyzerState(val volume: Volume) {
     private var job: Job? = null
     private var dupJob: Job? = null
 
+    /** Per-app sizes (installed apps, data, cache); null until loaded or without usage access. */
+    var apps by mutableStateOf<AppStorageSummary?>(null)
+        private set
+    var appAccess by mutableStateOf(false)
+        private set
+    var appsLoading by mutableStateOf(false)
+        private set
+
     init {
         if (result == null) scan()
+        refreshApps()
+    }
+
+    /** Re-checks usage access (e.g. after returning from the system settings) and loads app sizes. */
+    fun refreshApps() {
+        if (!volume.primary) return
+        appAccess = AppStorage.hasAccess(Graph.app)
+        if (!appAccess || appsLoading) return
+        appsLoading = true
+        scope.launch {
+            apps = AppStorage.load(Graph.app)
+            appsLoading = false
+        }
     }
 
     fun scan() {
@@ -138,7 +166,9 @@ class AnalyzerState(val volume: Volume) {
     /** After deleting files, the cached numbers are outdated; rescan. */
     fun invalidate() {
         cache.remove(volume.path)
+        apps = null
         scan()
+        refreshApps()
     }
 
     fun dispose() = scope.cancel()
@@ -156,6 +186,7 @@ private fun Bucket.color(primary: Color, outline: Color): Color = when (this) {
     Bucket.APPS -> TypeColors.apk
     Bucket.ARCHIVES -> TypeColors.archive
     Bucket.OTHER -> primary
+    Bucket.HIDDEN -> Color(0xFF64748B)
     Bucket.TRASH -> outline
 }
 
@@ -169,6 +200,7 @@ private fun Bucket.label(): String = stringResource(
         Bucket.APPS -> R.string.cat_apks
         Bucket.ARCHIVES -> R.string.cat_archives
         Bucket.OTHER -> R.string.other_files
+        Bucket.HIDDEN -> R.string.hidden_folders
         Bucket.TRASH -> R.string.trash
     }
 )
@@ -179,6 +211,14 @@ fun AnalyzerScreen(state: AnalyzerState) {
     val nav = LocalNavigator.current
     var deleting by androidx.compose.runtime.remember { mutableStateOf<List<FileItem>?>(null) }
     BackHandler { if (state.tab == 0 && state.drill.isNotEmpty()) state.drill.removeAt(state.drill.lastIndex) else nav.pop() }
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !state.appAccess) state.refreshApps()
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
 
     Scaffold(
         topBar = {
@@ -223,11 +263,11 @@ fun AnalyzerScreen(state: AnalyzerState) {
             return@Scaffold
         }
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { Overview(state.volume, r) }
+            item { Overview(state, r) }
             item {
-                PrimaryTabRow(selectedTabIndex = state.tab) {
-                    listOf(R.string.tab_folders, R.string.tab_largest, R.string.tab_duplicates).forEachIndexed { i, t ->
-                        Tab(selected = state.tab == i, onClick = { state.tab = i; if (i == 2) state.loadDuplicates() }, text = { Text(stringResource(t)) })
+                PrimaryScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 8.dp) {
+                    listOf(R.string.tab_folders, R.string.tab_apps, R.string.tab_largest, R.string.tab_duplicates).forEachIndexed { i, t ->
+                        Tab(selected = state.tab == i, onClick = { state.tab = i; if (i == 3) state.loadDuplicates() }, text = { Text(stringResource(t)) })
                     }
                 }
             }
@@ -271,7 +311,8 @@ fun AnalyzerScreen(state: AnalyzerState) {
                         )
                     }
                 }
-                1 -> items(r.largestFiles, key = { it.location.path }) { f ->
+                1 -> appsTab(state)
+                2 -> items(r.largestFiles, key = { it.location.path }) { f ->
                     UsageRow(
                         icon = { FileIcon(f, 40.dp) }, name = f.name, size = f.size, total = r.largestFiles.first().size,
                         sub = f.location.parent?.path?.removePrefix(state.volume.path)?.ifEmpty { "/" },
@@ -312,13 +353,31 @@ fun AnalyzerScreen(state: AnalyzerState) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private val ColorAppCode = Color(0xFF8E4EC6)
+private val ColorAppData = Color(0xFF0EA5E9)
+private val ColorAppCache = Color(0xFFEAB308)
+
 @Composable
-private fun Overview(volume: Volume, r: ScanResult) {
+private fun Overview(state: AnalyzerState, r: ScanResult) {
+    val volume = state.volume
+    val context = LocalContext.current
     val primary = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outline
-    val system = (volume.used - r.scannedBytes).coerceAtLeast(0)
+    val systemColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val rest = (volume.used - r.scannedBytes).coerceAtLeast(0)
+    val apps = state.apps?.takeIf { it.total > 0 }
+    // Everything that isn't a file on shared storage: split into apps, app data, cache and Android itself.
+    val restParts: List<Triple<Color, String, Long>> = if (apps != null) {
+        val os = (rest - apps.total).coerceAtLeast(0)
+        listOf(
+            Triple(ColorAppCode, stringResource(R.string.apps_installed), apps.appBytes),
+            Triple(ColorAppData, stringResource(R.string.app_data), apps.dataBytes),
+            Triple(ColorAppCache, stringResource(R.string.app_cache), apps.cacheBytes),
+            Triple(systemColor, stringResource(R.string.system_os), os),
+        ).filter { it.third > 0 }
+    } else if (rest > 0) listOf(Triple(systemColor, stringResource(R.string.system_and_apps), rest)) else emptyList()
     val segments = Bucket.entries.map { it to (r.buckets[it] ?: 0L) }.filter { it.second > 0 }.sortedByDescending { it.second }
+    var expanded by androidx.compose.runtime.remember { mutableStateOf<Bucket?>(null) }
     Card(
         Modifier.fillMaxWidth().padding(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -338,13 +397,37 @@ private fun Overview(volume: Volume, r: ScanResult) {
             Row(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 val t = volume.total.coerceAtLeast(1).toFloat()
                 segments.forEach { (b, v) -> Box(Modifier.weight((v / t).coerceAtLeast(0.003f)).fillMaxHeight().background(b.color(primary, outline))) }
-                if (system > 0) Box(Modifier.weight((system / t).coerceAtLeast(0.003f)).fillMaxHeight().background(MaterialTheme.colorScheme.onSurfaceVariant))
+                restParts.forEach { (c, _, v) -> Box(Modifier.weight((v / t).coerceAtLeast(0.003f)).fillMaxHeight().background(c)) }
                 val free = volume.free / t
                 if (free > 0.001f) Spacer(Modifier.weight(free))
             }
             Spacer(Modifier.height(14.dp))
-            segments.forEach { (b, v) -> LegendRow(b.color(primary, outline), b.label(), v, volume.used) }
-            if (system > 0) LegendRow(MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.system_and_apps), system, volume.used)
+            Text(stringResource(R.string.section_files), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            segments.forEach { (b, v) ->
+                val details = when (b) {
+                    Bucket.OTHER -> r.otherByExtension.map { (ext, size) -> (if (ext.isEmpty()) stringResource(R.string.no_extension) else ".$ext") to size }
+                    Bucket.HIDDEN -> r.hiddenFolders
+                    else -> emptyList()
+                }
+                LegendRow(
+                    b.color(primary, outline), b.label(), v, volume.used,
+                    expandable = details.isNotEmpty(), expanded = expanded == b,
+                    onClick = { expanded = if (expanded == b) null else b },
+                )
+                if (expanded == b) details.take(12).forEach { (name, size) -> DetailRow(name, size, v) }
+            }
+            if (restParts.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.section_apps_system), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                restParts.forEach { (c, label, v) -> LegendRow(c, label, v, volume.used) }
+            }
+            if (volume.primary && !state.appAccess) {
+                Spacer(Modifier.height(10.dp))
+                UsageAccessHint { AppStorage.requestAccess(context) }
+            } else if (state.appsLoading) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.scan_summary, "%,d".format(r.fileCount), "%,d".format(r.folderCount), "%.1f".format(r.durationMs / 1000.0)),
@@ -355,11 +438,91 @@ private fun Overview(volume: Volume, r: ScanResult) {
 }
 
 @Composable
-private fun LegendRow(color: Color, label: String, bytes: Long, used: Long) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun UsageAccessHint(onGrant: () -> Unit) {
+    androidx.compose.material3.Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(stringResource(R.string.usage_access_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.usage_access_text), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(8.dp))
+            FilledTonalButton(onClick = onGrant) { Text(stringResource(R.string.grant_usage_access)) }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(name: String, size: Long, parent: Long) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            "${Format.size(size)}  ·  ${"%.0f".format(size * 100.0 / parent.coerceAtLeast(1))} %",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Apps tab: every installed app with code, data and cache size. */
+private fun androidx.compose.foundation.lazy.LazyListScope.appsTab(state: AnalyzerState) {
+    val apps = state.apps
+    when {
+        !state.volume.primary -> item {
+            Text(stringResource(R.string.apps_internal_only), Modifier.padding(24.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        !state.appAccess -> item {
+            val context = LocalContext.current
+            Box(Modifier.padding(16.dp)) { UsageAccessHint { AppStorage.requestAccess(context) } }
+        }
+        apps == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp)) }
+        else -> {
+            item {
+                Text(
+                    stringResource(R.string.apps_summary, apps.apps.size, Format.size(apps.total)),
+                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            items(apps.apps.filter { it.total > 0 }, key = { it.packageName }) { app ->
+                val context = LocalContext.current
+                UsageRow(
+                    icon = { AppIcon(app.packageName) }, name = app.label, size = app.total, total = apps.apps.first().total,
+                    sub = stringResource(R.string.app_sizes, Format.size(app.appBytes), Format.size(app.dataBytes), Format.size(app.cacheBytes)),
+                    onClick = { AppStorage.openAppInfo(context, app.packageName) }, chevron = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppIcon(packageName: String) {
+    val context = LocalContext.current
+    var bmp by androidx.compose.runtime.remember(packageName) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(packageName) {
+        bmp = withContext(Dispatchers.IO) {
+            runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(96, 96) }.getOrNull()
+        }
+    }
+    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        bmp?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) }
+    }
+}
+
+@Composable
+private fun LegendRow(
+    color: Color, label: String, bytes: Long, used: Long,
+    expandable: Boolean = false, expanded: Boolean = false, onClick: () -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(enabled = expandable, onClick = onClick).padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (expandable) Icon(
+            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
+            Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             "${Format.size(bytes)}  ·  ${"%.1f".format(bytes * 100.0 / used.coerceAtLeast(1))} %",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -228,7 +228,7 @@
     <string name="scan_summary">%1$s bestanden in %2$s mappen, gescand in %3$s s</string>
     <string name="show_all_files">Alle bestanden tonen</string>
     <string name="storage_analysis">Opslaganalyse</string>
-    <string name="system_and_apps">Systeem, apps en verborgen gegevens</string>
+    <string name="system_and_apps">Systeem en apps</string>
     <string name="tab_duplicates">Duplicaten</string>
     <string name="tab_folders">Mappen</string>
     <string name="tab_largest">Grootste bestanden</string>
@@ -249,4 +249,19 @@
         <item quantity="one">nog %d dag</item>
         <item quantity="other">nog %d dagen</item>
     </plurals>
+    <string name="tab_apps">Apps</string>
+    <string name="apps_installed">Geïnstalleerde apps</string>
+    <string name="app_data">App-gegevens</string>
+    <string name="app_cache">App-cache</string>
+    <string name="system_os">Android-systeem</string>
+    <string name="section_files">Bestanden</string>
+    <string name="section_apps_system">Apps en systeem</string>
+    <string name="no_extension">Geen extensie</string>
+    <string name="usage_access_title">Apps en systeem in detail bekijken</string>
+    <string name="usage_access_text">Android laat alleen zien hoeveel ruimte elke app, de gegevens en de cache innemen als je Pyxis \'Gebruikstoegang\' geeft. Pyxis leest alleen opslaggroottes.</string>
+    <string name="grant_usage_access">Gebruikstoegang toestaan</string>
+    <string name="apps_internal_only">App-groottes zijn alleen beschikbaar voor de interne opslag.</string>
+    <string name="apps_summary">%1$d apps · %2$s</string>
+    <string name="app_sizes">App %1$s · Gegevens %2$s · Cache %3$s</string>
+    <string name="hidden_folders">Verborgen mappen</string>
 </resources>
