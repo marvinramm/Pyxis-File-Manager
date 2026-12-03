@@ -4,6 +4,12 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-03
+
+### Fixed
+- The paste bar could cover the whole screen while copying or moving, with long translations like "Hierher verschieben". It now uses two lines (text, then buttons) and works in every language.
+- Long folder subtitles end with "…" instead of being cut off.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added
@@ -51,7 +57,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.2.0...HEAD
+[Unreleased]: ../../compare/v1.2.1...HEAD
+[1.2.1]: ../../releases/tag/v1.2.1
 [1.2.0]: ../../releases/tag/v1.2.0
 [1.1.0]: ../../releases/tag/v1.1.0
 [1.0.0]: ../../releases/tag/v1.0.0
