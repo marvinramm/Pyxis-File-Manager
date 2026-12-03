@@ -245,7 +245,10 @@ fun BrowserScreen(state: BrowserState) {
                             Column {
                                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val sub = subtitle(state)
-                                if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                if (sub != null) Text(
+                                    sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         },
                         navigationIcon = {
@@ -696,28 +699,38 @@ private fun BarAction(
 @Composable
 private fun PasteBar(canPaste: Boolean, onPaste: () -> Unit, onCancel: () -> Unit) {
     val clipboard = Graph.clipboard
+    // Two lines (text, then buttons): long translations like "Hierher verschieben" must never squeeze
+    // the text to zero width - that made the bar fill the whole screen.
     Surface(color = MaterialTheme.colorScheme.primaryContainer, tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (clipboard.cut) Icons.Rounded.ContentCut else Icons.Rounded.ContentCopy, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    pluralStringResource(if (clipboard.cut) R.plurals.clip_cut else R.plurals.clip_copied, clipboard.items.size, clipboard.items.size),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium,
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (clipboard.cut) Icons.Rounded.ContentCut else Icons.Rounded.ContentCopy, null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp),
                 )
-                if (!canPaste) Text(
-                    stringResource(R.string.paste_open_folder), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        pluralStringResource(if (clipboard.cut) R.plurals.clip_cut else R.plurals.clip_copied, clipboard.items.size, clipboard.items.size),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!canPaste) Text(
+                        stringResource(R.string.paste_open_folder), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            if (canPaste) FilledTonalButton(onClick = onPaste) {
-                Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (clipboard.cut) R.string.move_here else R.string.paste_here))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), maxLines = 1) }
+                if (canPaste) {
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(onClick = onPaste) {
+                        Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (clipboard.cut) R.string.move_here else R.string.paste_here), maxLines = 1)
+                    }
+                }
             }
         }
     }
