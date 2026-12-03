@@ -216,7 +216,8 @@ fun BrowserScreen(state: BrowserState) {
         if (conflicts > 0) dialog = BrowserDialog.Conflict(conflicts, items, clipboard.cut)
         else {
             Graph.transfers.copy(items, dest, clipboard.cut, ConflictPolicy.KEEP_BOTH)
-            if (clipboard.cut) clipboard.clear()
+            // Done with these items: hide the bar so nothing gets pasted twice by accident.
+            clipboard.clear()
         }
     }
 
@@ -445,8 +446,8 @@ fun BrowserScreen(state: BrowserState) {
         }
         is BrowserDialog.Conflict -> ConflictDialog(d.count, onDismiss = { dialog = null }) { policy ->
             dialog = null
-            location?.let { Graph.transfers.copy(d.items, it, d.move, policy) }
-            if (d.move) clipboard.clear()
+            state.pasteTarget?.let { Graph.transfers.copy(d.items, it, d.move, policy) }
+            clipboard.clear()
         }
         is BrowserDialog.Properties -> PropertiesDialog(d.items) { dialog = null }
     }

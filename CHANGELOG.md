@@ -4,6 +4,14 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-03
+
+### Changed
+- After **Paste**, the paste bar disappears for copied files too (previously only after moving), so nothing gets pasted twice by accident.
+
+### Fixed
+- Resolving a name conflict while pasting into a folder opened from a category (e.g. an image album) now pastes into that folder.
+
 ## [1.2.1] - 2026-12-03
 
 ### Fixed
@@ -57,7 +65,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.2.1...HEAD
+[Unreleased]: ../../compare/v1.2.2...HEAD
+[1.2.2]: ../../releases/tag/v1.2.2
 [1.2.1]: ../../releases/tag/v1.2.1
 [1.2.0]: ../../releases/tag/v1.2.0
 [1.1.0]: ../../releases/tag/v1.1.0
