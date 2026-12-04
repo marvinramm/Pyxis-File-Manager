@@ -273,4 +273,14 @@
     <string name="apps_summary">%1$d apps · %2$s</string>
     <string name="app_sizes">App %1$s · Datos %2$s · Caché %3$s</string>
     <string name="hidden_folders">Carpetas ocultas</string>
+    <string name="save_to_pyxis">Guardar con Pyxis</string>
+    <string name="save_title">Guardar en…</string>
+    <string name="save_here">Guardar aquí</string>
+    <string name="saving">Guardando…</string>
+    <string name="saved_to">Guardado en %1$s</string>
+    <string name="save_no_access">Pyxis necesita primero acceso a tus archivos. Abre la app una vez y permite el acceso.</string>
+    <string name="open_app">Abrir Pyxis</string>
+    <string name="and_more">+ %1$d más</string>
+    <string name="nothing_to_save">Nada que guardar</string>
+    <string name="shared_text">Texto compartido</string>
 </resources>

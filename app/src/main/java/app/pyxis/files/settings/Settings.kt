@@ -43,6 +43,8 @@ data class AppSettings(
     val keepWifiAwake: Boolean = true,
     val bookmarks: List<Bookmark> = emptyList(),
     val onboardingDone: Boolean = false,
+    /** Folder last used for "Save with Pyxis" from the share menu (encoded Location). */
+    val lastSaveFolder: String? = null,
 )
 
 class Settings(context: Context) {
@@ -97,6 +99,7 @@ class Settings(context: Context) {
                 }
             }.getOrDefault(emptyList()),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
+            lastSaveFolder = prefs.getString("lastSaveFolder", null),
         )
     }
 
@@ -126,6 +129,7 @@ class Settings(context: Context) {
                 s.bookmarks.forEach { put(JSONObject().put("loc", it.location.encode()).put("name", it.name)) }
             }.toString())
             .putBoolean("onboardingDone", s.onboardingDone)
+            .putString("lastSaveFolder", s.lastSaveFolder)
             .apply()
     }
 

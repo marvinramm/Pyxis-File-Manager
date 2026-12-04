@@ -76,6 +76,7 @@
 - 🖼️ **Thumbnails** for images, videos, album art and APK icons, and a **built-in image viewer** with pinch-to-zoom and swipe.
 - 📋 **Properties** with recursive folder size, file count and **checksums** (MD5, SHA-1, SHA-256).
 - 🔗 **Copy path**, **new folder**, **new text file**.
+- 📥 **"Save with Pyxis" in the share menu**: share anything from another app (photos, PDFs, links, text) and save it into any folder, by default Downloads, or directly onto your NAS.
 - ↕️ Sort by name (natural order: *file2* before *file10*), date, size or type; folders first; hidden files on/off.
 
 **Network shares (SMB 2 / 3)**

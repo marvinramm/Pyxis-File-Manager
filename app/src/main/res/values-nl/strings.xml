@@ -264,4 +264,14 @@
     <string name="apps_summary">%1$d apps · %2$s</string>
     <string name="app_sizes">App %1$s · Gegevens %2$s · Cache %3$s</string>
     <string name="hidden_folders">Verborgen mappen</string>
+    <string name="save_to_pyxis">Opslaan met Pyxis</string>
+    <string name="save_title">Opslaan in…</string>
+    <string name="save_here">Hier opslaan</string>
+    <string name="saving">Opslaan…</string>
+    <string name="saved_to">Opgeslagen in %1$s</string>
+    <string name="save_no_access">Pyxis heeft eerst toegang tot je bestanden nodig. Open de app één keer en sta toegang toe.</string>
+    <string name="open_app">Pyxis openen</string>
+    <string name="and_more">+ nog %1$d</string>
+    <string name="nothing_to_save">Niets om op te slaan</string>
+    <string name="shared_text">Gedeelde tekst</string>
 </resources>

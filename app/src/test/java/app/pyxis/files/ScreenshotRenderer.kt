@@ -239,6 +239,19 @@ class ScreenshotRenderer {
     }
 
     @Test
+    fun share() {
+        val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        listOf("Invoices", "Manuals", "Photos from Anna", "Tickets", "Wallpapers").forEach { File(dl, it).mkdirs() }
+        Graph.servers.save(SmbServer(id = "nas", name = "Home NAS", host = "192.168.178.20", share = "Shared", username = "media"))
+        val incoming = listOf(
+            app.pyxis.files.transfer.TransferManager.Incoming(null, "IMG_2041.jpg", 3_400_000),
+            app.pyxis.files.transfer.TransferManager.Incoming(null, "IMG_2042.jpg", 2_900_000),
+            app.pyxis.files.transfer.TransferManager.Incoming(null, "Boarding pass.pdf", 184_000),
+        )
+        shoot("share", base.copy(accent = 0xFF0891B2)) { SaveScreen(incoming, onClose = {}, accessOverride = true) }
+    }
+
+    @Test
     fun settings() {
         shoot("settings", base.copy(themeMode = ThemeMode.DARK, accent = 0xFFEA580C, pureBlack = true)) { SettingsScreen() }
     }

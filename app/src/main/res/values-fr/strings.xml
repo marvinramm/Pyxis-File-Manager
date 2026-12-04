@@ -273,4 +273,14 @@
     <string name="apps_summary">%1$d applis · %2$s</string>
     <string name="app_sizes">Appli %1$s · Données %2$s · Cache %3$s</string>
     <string name="hidden_folders">Dossiers cachés</string>
+    <string name="save_to_pyxis">Enregistrer avec Pyxis</string>
+    <string name="save_title">Enregistrer dans…</string>
+    <string name="save_here">Enregistrer ici</string>
+    <string name="saving">Enregistrement…</string>
+    <string name="saved_to">Enregistré dans %1$s</string>
+    <string name="save_no_access">Pyxis doit d\'abord accéder à vos fichiers. Ouvrez l\'appli une fois et autorisez l\'accès.</string>
+    <string name="open_app">Ouvrir Pyxis</string>
+    <string name="and_more">+ %1$d autres</string>
+    <string name="nothing_to_save">Rien à enregistrer</string>
+    <string name="shared_text">Texte partagé</string>
 </resources>

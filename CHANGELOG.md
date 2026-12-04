@@ -4,6 +4,11 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
+### Added
+- **"Save with Pyxis" in the share menu:** share files, photos or text from any app to Pyxis and save them into any folder: Downloads (default), phone storage, any subfolder, or straight onto a network share (SMB). With "New folder", progress and speed; the last used folder is remembered. Shared text is saved as a .txt file.
+
 ## [1.2.2] - 2026-12-03
 
 ### Changed
@@ -65,7 +70,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.2.2...HEAD
+[Unreleased]: ../../compare/v1.3.0...HEAD
+[1.3.0]: ../../releases/tag/v1.3.0
 [1.2.2]: ../../releases/tag/v1.2.2
 [1.2.1]: ../../releases/tag/v1.2.1
 [1.2.0]: ../../releases/tag/v1.2.0
