@@ -343,6 +343,71 @@ class TransferManager(private val context: Context) {
         }
     }
 
+    // ---------------------------------------------------------------- import (share menu)
+
+    /** Something another app shared with Pyxis: a content stream or plain text. */
+    data class Incoming(val uri: android.net.Uri?, val name: String, val size: Long, val text: String? = null)
+
+    /**
+     * Saves shared content into [destination] (local folder or network share). Existing names are
+     * kept: new files get " (1)" etc. appended.
+     */
+    fun import(items: List<Incoming>, destination: Location): TransferJob {
+        val placeholders = items.map { FileItem(Location.local("/" + it.name), it.name, false, it.size.coerceAtLeast(0), 0) }
+        return enqueue(JobKind.COPY, placeholders, destination, destination.name.ifEmpty { "/" }) { job ->
+            val dst = Graph.source(destination)
+            val s = Graph.settings.value
+            val chunk = s.smbChunkKb.coerceIn(64, 8192) * 1024
+            val depth = s.smbPipeline.coerceIn(1, 16)
+            job._progress.update { it.copy(bytesTotal = items.sumOf { i -> i.size.coerceAtLeast(0) }, filesTotal = items.size) }
+            val done = AtomicLong(0)
+            val saved = mutableListOf<String>()
+            coroutineScope {
+                val ticker = launch { tick(job, done) }
+                items.forEachIndexed { index, item ->
+                    coroutineContext.ensureActive()
+                    job._progress.update { it.copy(current = item.name) }
+                    val target = if (dst.stat(destination.child(item.name).path) == null) destination.child(item.name)
+                    else uniqueName(dst, destination, item.name)
+                    val input = item.text?.byteInputStream()
+                        ?: item.uri?.let { context.contentResolver.openInputStream(it) }
+                        ?: throw java.io.FileNotFoundException(item.name)
+                    try {
+                        input.use { stream ->
+                            dst.openWriter(target.path, item.size.coerceAtLeast(0), chunk, depth).use { writer ->
+                                var offset = 0L
+                                while (true) {
+                                    coroutineContext.ensureActive()
+                                    val buf = ByteArray(chunk)
+                                    var n = 0
+                                    while (n < buf.size) {
+                                        val r = stream.read(buf, n, buf.size - n)
+                                        if (r < 0) break
+                                        n += r
+                                    }
+                                    if (n == 0) break
+                                    writer.write(app.pyxis.files.core.Chunk(buf, n, offset)) {}
+                                    offset += n
+                                    done.addAndGet(n.toLong())
+                                    if (n < buf.size) break
+                                }
+                                writer.finish()
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        withContext(kotlinx.coroutines.NonCancellable) { runCatching { dst.delete(target.path) } }
+                        throw e
+                    }
+                    if (!target.isSmb) saved += target.path
+                    job._progress.update { it.copy(filesDone = index + 1) }
+                }
+                ticker.cancel()
+            }
+            job._progress.update { it.copy(bytesDone = done.get(), bytesTotal = maxOf(it.bytesTotal, done.get()), current = "") }
+            if (saved.isNotEmpty()) MediaScannerConnection.scanFile(context, saved.toTypedArray(), null, null)
+        }
+    }
+
     // ---------------------------------------------------------------- delete
 
     /** Deletes items; local files go to the trash unless [permanent] (or the trash is off). */
