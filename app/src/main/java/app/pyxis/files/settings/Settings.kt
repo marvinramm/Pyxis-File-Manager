@@ -45,6 +45,11 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     /** Folder last used for "Save with Pyxis" from the share menu (encoded Location). */
     val lastSaveFolder: String? = null,
+    /** Look for a new release on GitHub when the app starts (at most every few hours). */
+    val autoUpdateCheck: Boolean = true,
+    val lastUpdateCheck: Long = 0,
+    /** Version the user chose to skip in the update dialog. */
+    val skippedUpdate: String? = null,
 )
 
 class Settings(context: Context) {
@@ -100,6 +105,9 @@ class Settings(context: Context) {
             }.getOrDefault(emptyList()),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
             lastSaveFolder = prefs.getString("lastSaveFolder", null),
+            autoUpdateCheck = prefs.getBoolean("autoUpdateCheck", d.autoUpdateCheck),
+            lastUpdateCheck = prefs.getLong("lastUpdateCheck", 0),
+            skippedUpdate = prefs.getString("skippedUpdate", null),
         )
     }
 
@@ -130,6 +138,9 @@ class Settings(context: Context) {
             }.toString())
             .putBoolean("onboardingDone", s.onboardingDone)
             .putString("lastSaveFolder", s.lastSaveFolder)
+            .putBoolean("autoUpdateCheck", s.autoUpdateCheck)
+            .putLong("lastUpdateCheck", s.lastUpdateCheck)
+            .putString("skippedUpdate", s.skippedUpdate)
             .apply()
     }
 

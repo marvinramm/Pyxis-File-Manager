@@ -40,7 +40,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
-enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN, CLEAN }
+enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN, CLEAN, ERASE }
 enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 enum class ConflictPolicy { REPLACE, SKIP, KEEP_BOTH }
 
@@ -147,6 +147,12 @@ class TransferJob(
  * [TransferService] keeps the process alive while anything is running.
  */
 class TransferManager(private val context: Context) {
+    private companion object {
+        /** Entries the system keeps on removable drives; deleting them fails or confuses Windows. */
+        val SYSTEM_ENTRIES = setOf("System Volume Information", "\$RECYCLE.BIN", "LOST.DIR")
+        const val MAX_WIPE_FILE = (4L shl 30) - (8L shl 20)
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ids = AtomicInteger(1)
     private val _jobs = MutableStateFlow<List<TransferJob>>(emptyList())
@@ -508,8 +514,9 @@ class TransferManager(private val context: Context) {
             if (local.isNotEmpty()) MediaScannerConnection.scanFile(context, local.toTypedArray(), null, null)
         }
 
+    /** True if these items go to the trash; false for network shares, USB drives and items already in the trash. */
     fun willTrash(items: List<FileItem>, permanent: Boolean = false): Boolean =
-        !permanent && Graph.settings.value.useTrash && items.none { it.location.isSmb || Trash.isInTrash(it.location.path) }
+        !permanent && Graph.settings.value.useTrash && items.all { !it.location.isSmb && Trash.canTrash(it.location.path) }
 
     // ---------------------------------------------------------------- hidden data
 
@@ -535,6 +542,74 @@ class TransferManager(private val context: Context) {
             val note = context.getString(app.pyxis.files.R.string.strip_summary, cleaned, items.size - cleaned)
             job._progress.update { it.copy(filesDone = items.size, current = "", note = note) }
         }
+
+    // ---------------------------------------------------------------- erase a drive
+
+    /**
+     * Deletes everything on a USB drive. With [overwrite] the free space is then filled with
+     * zeros and released again, so deleted files can't be recovered (like a full format).
+     * Android doesn't let apps reformat a drive; the file system stays as it is.
+     */
+    fun eraseDrive(volume: app.pyxis.files.media.Volume, overwrite: Boolean): TransferJob {
+        val root = File(volume.path)
+        val placeholder = FileItem(Location.local(volume.path), volume.name, true, volume.used, 0)
+        return enqueue(JobKind.ERASE, listOf(placeholder), null, volume.name) { job ->
+            val children = root.listFiles()?.filter { it.name !in SYSTEM_ENTRIES } ?: emptyList()
+            job._progress.update { it.copy(filesTotal = children.size) }
+            var failed = 0
+            children.forEachIndexed { i, f ->
+                job.awaitResumed()
+                coroutineContext.ensureActive()
+                job._progress.update { it.copy(current = f.name) }
+                runCatching { LocalSource.deleteOrThrow(f) }.onFailure { failed++ }
+                job._progress.update { it.copy(filesDone = i + 1) }
+            }
+            if (overwrite) wipeFreeSpace(job, root)
+            job._progress.update {
+                it.copy(current = "", note = if (failed > 0) context.getString(app.pyxis.files.R.string.erase_some_failed, failed) else null)
+            }
+        }
+    }
+
+    private suspend fun wipeFreeSpace(job: TransferJob, root: File) {
+        val free = android.os.StatFs(root.path).availableBytes
+        job._progress.update { it.copy(bytesTotal = free, bytesDone = 0, filesTotal = 0, filesDone = 0, current = context.getString(app.pyxis.files.R.string.erase_overwriting)) }
+        val dir = File(root, ".pyxis-wipe").apply { mkdirs() }
+        val done = AtomicLong(0)
+        val zeros = ByteArray(4 shl 20)
+        try {
+            coroutineScope {
+                val ticker = launch { tick(job, done) }
+                var index = 0
+                var full = false
+                // FAT32 files end at 4 GiB, so the space is filled with several files.
+                while (!full) {
+                    val part = File(dir, "zero-${index++}")
+                    java.io.FileOutputStream(part).use { out ->
+                        var written = 0L
+                        while (written < MAX_WIPE_FILE) {
+                            job.awaitIfPaused()
+                            coroutineContext.ensureActive()
+                            try {
+                                out.write(zeros)
+                            } catch (e: java.io.IOException) {
+                                full = true // ENOSPC: the drive is full, every free block was written
+                                break
+                            }
+                            written += zeros.size
+                            done.addAndGet(zeros.size.toLong())
+                        }
+                        runCatching { out.fd.sync() }
+                    }
+                    if (android.os.StatFs(root.path).availableBytes < zeros.size) full = true
+                }
+                ticker.cancel()
+            }
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable) { dir.deleteRecursively() }
+        }
+        job._progress.update { it.copy(bytesDone = it.bytesTotal) }
+    }
 
     // ---------------------------------------------------------------- zip
 

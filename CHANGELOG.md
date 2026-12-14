@@ -4,6 +4,15 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-14
+
+### Added
+- **In-app updates:** Pyxis looks for a new release on GitHub when it starts (at most every 6 hours, can be turned off) and shows what's new. "Update" downloads the APK, checks its SHA-256 checksum and that it is signed with the Pyxis key, then hands it to Android's installer. Settings → Updates → "Check for updates" checks manually.
+- **USB drives: erase and format.** ⋮ on a USB drive card: "Erase drive" deletes everything on it; "Erase completely" also overwrites the free space with zeros so nothing can be recovered (like a full format). "Format…" opens Android's storage settings, because Android only lets the system reformat drives.
+
+### Fixed
+- Deleting files on a USB drive: USB drives no longer use the trash (deleting there is permanent and the dialog says so). If Android refuses a delete, the error now says why.
+
 ## [1.6.0] - 2026-12-14
 
 ### Added
@@ -94,7 +103,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.6.0...HEAD
+[Unreleased]: ../../compare/v1.7.0...HEAD
+[1.7.0]: ../../releases/tag/v1.7.0
 [1.6.0]: ../../releases/tag/v1.6.0
 [1.5.0]: ../../releases/tag/v1.5.0
 [1.4.0]: ../../releases/tag/v1.4.0

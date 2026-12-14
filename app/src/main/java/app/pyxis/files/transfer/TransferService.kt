@@ -135,6 +135,7 @@ class TransferService : Service() {
             JobKind.EXTRACT -> R.string.job_extract
             JobKind.OPEN -> R.string.job_open
             JobKind.CLEAN -> R.string.job_clean
+            JobKind.ERASE -> R.string.job_erase
         }
 
         private const val NOTIFICATION_ID = 42

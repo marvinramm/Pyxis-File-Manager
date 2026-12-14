@@ -47,9 +47,27 @@ class LocalSource : FileSource {
     }
 
     override suspend fun delete(path: String) {
-        withContext(Dispatchers.IO) {
-            val f = File(path)
-            if (f.exists() && !f.deleteRecursively()) throw FileOperationException("Could not delete ${f.name}")
+        withContext(Dispatchers.IO) { deleteOrThrow(File(path)) }
+    }
+
+    companion object {
+        /** Deletes a file or folder tree; throws with the reason if anything is left. */
+        fun deleteOrThrow(f: File) {
+            val path = f.path
+            if (!f.exists() || f.deleteRecursively()) return
+            // Something was left: delete again with java.nio, which reports *why* it failed.
+            try {
+                java.nio.file.Files.walk(f.toPath()).use { s ->
+                    s.sorted(Comparator.reverseOrder<java.nio.file.Path>()).forEach { java.nio.file.Files.deleteIfExists(it) }
+                }
+            } catch (e: Exception) {
+                val readOnly = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R &&
+                    !path.startsWith(android.os.Environment.getExternalStorageDirectory().absolutePath)
+                throw FileOperationException(
+                    if (readOnly) app.pyxis.files.Graph.app.getString(app.pyxis.files.R.string.drive_read_only_old_android)
+                    else "Could not delete ${f.name}: " + (e.message ?: e.javaClass.simpleName), e,
+                )
+            }
         }
     }
 

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +50,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +74,7 @@ import app.pyxis.files.settings.ViewMode
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.servers.SwitchRow
 import app.pyxis.files.ui.theme.AccentPresets
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +174,50 @@ fun SettingsScreen() {
                     SliderRow(stringResource(R.string.parallel_files), s.parallelFiles, 1..8, stringResource(R.string.parallel_files_hint)) { v -> set { it.copy(parallelFiles = v) } }
                     SwitchRow(stringResource(R.string.wifi_lock), stringResource(R.string.wifi_lock_hint), s.keepWifiAwake) { v -> set { it.copy(keepWifiAwake = v) } }
                     SwitchRow(stringResource(R.string.smb_thumbnails), stringResource(R.string.smb_thumbnails_hint), s.smbThumbnails) { v -> set { it.copy(smbThumbnails = v) } }
+                }
+            }
+            item {
+                Section(stringResource(R.string.updates)) {
+                    if (app.pyxis.files.update.Updater.isSupported(context)) {
+                        SwitchRow(stringResource(R.string.auto_update_check), stringResource(R.string.auto_update_check_hint), s.autoUpdateCheck) { v ->
+                            set { it.copy(autoUpdateCheck = v) }
+                        }
+                        val updateState by app.pyxis.files.update.Updater.state.collectAsState()
+                        var showUpdate by remember { mutableStateOf(false) }
+                        val scope = rememberCoroutineScope()
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.check_for_updates)) },
+                            supportingContent = {
+                                Text(
+                                    when (val u = updateState) {
+                                        app.pyxis.files.update.UpdateState.Checking -> stringResource(R.string.update_checking)
+                                        app.pyxis.files.update.UpdateState.UpToDate -> stringResource(R.string.update_up_to_date, BuildConfig.VERSION_NAME)
+                                        is app.pyxis.files.update.UpdateState.Available -> stringResource(R.string.update_available, u.info.version)
+                                        is app.pyxis.files.update.UpdateState.Downloading -> stringResource(R.string.update_downloading, u.info.version)
+                                        is app.pyxis.files.update.UpdateState.Failed -> u.message
+                                        else -> stringResource(R.string.update_current, BuildConfig.VERSION_NAME)
+                                    }
+                                )
+                            },
+                            leadingContent = { Icon(Icons.Rounded.SystemUpdate, null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable {
+                                scope.launch {
+                                    val info = app.pyxis.files.update.Updater.check(context.applicationContext)
+                                    set { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
+                                    if (info != null) showUpdate = true
+                                }
+                            },
+                        )
+                        if (showUpdate) app.pyxis.files.ui.update.UpdateDialog(onDismiss = { showUpdate = false })
+                    } else {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.check_for_updates)) },
+                            supportingContent = { Text(stringResource(R.string.update_debug_build)) },
+                            leadingContent = { Icon(Icons.Rounded.SystemUpdate, null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    }
                 }
             }
             item {

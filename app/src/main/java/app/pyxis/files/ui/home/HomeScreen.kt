@@ -1,5 +1,10 @@
 package app.pyxis.files.ui.home
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -189,6 +194,23 @@ fun HomeScreen(preview: HomeData? = null) {
         data = data.copy(breakdown = breakdown)
     }
     var editServer by remember { mutableStateOf<SmbServer?>(null) }
+    var driveAction by remember { mutableStateOf<Pair<Volume, DriveAction>?>(null) }
+    // Automatic update check: at most every 6 hours, and only for release builds.
+    var showUpdate by remember { mutableStateOf(false) }
+    LaunchedEffect(preview) {
+        val s = Graph.settings.value
+        if (preview != null || !s.autoUpdateCheck || !app.pyxis.files.update.Updater.isSupported(context)) return@LaunchedEffect
+        if (System.currentTimeMillis() - s.lastUpdateCheck < 6 * 3600_000L) return@LaunchedEffect
+        val info = app.pyxis.files.update.Updater.check(context.applicationContext)
+        Graph.settings.update { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
+        if (info != null && info.version != Graph.settings.value.skippedUpdate) showUpdate = true
+        else app.pyxis.files.update.Updater.dismiss()
+    }
+    if (showUpdate) app.pyxis.files.ui.update.UpdateDialog(
+        onDismiss = { showUpdate = false },
+        onSkip = { info -> Graph.settings.update { it.copy(skippedUpdate = info.version) } },
+    )
+    driveAction?.let { (vol, action) -> DriveDialog(vol, action) { driveAction = null } }
     var showDiscover by remember { mutableStateOf(false) }
     var deleteServer by remember { mutableStateOf<SmbServer?>(null) }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -219,7 +241,10 @@ fun HomeScreen(preview: HomeData? = null) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(data.volumes, key = { it.path }) { vol ->
-                if (vol.readable) StorageCard(vol, if (vol.primary) data.breakdown else null) {
+                if (vol.readable) StorageCard(
+                    vol, if (vol.primary) data.breakdown else null,
+                    onDriveAction = if (vol.usb && vol.state == app.pyxis.files.media.VolumeState.READY) { a -> driveAction = vol to a } else null,
+                ) {
                     // Drives without a media index open as a folder; the analysis is for built-in storage.
                     if (vol.usb) nav.openFolder(app.pyxis.files.core.Location.local(vol.path)) else nav.openAnalyzer(vol)
                 } else UnreadableVolumeCard(vol)
@@ -354,6 +379,64 @@ private fun SectionHeader(title: String, actions: @Composable () -> Unit) {
     }
 }
 
+enum class DriveAction { FORMAT, ERASE, WIPE }
+
+/** Format (via Android's storage settings), erase all files, or erase and overwrite the free space. */
+@Composable
+private fun DriveDialog(vol: Volume, action: DriveAction, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    if (action == DriveAction.FORMAT) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.drive_format)) },
+            text = { Text(stringResource(R.string.drive_format_text, vol.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDismiss()
+                    val settings = android.content.Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+                    runCatching { context.startActivity(settings) }
+                        .recoverCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                }) { Text(stringResource(R.string.open_settings)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+        return
+    }
+    val wipe = action == DriveAction.WIPE
+    var understood by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (wipe) R.string.drive_wipe else R.string.drive_erase)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(if (wipe) R.string.drive_wipe_text else R.string.drive_erase_text, vol.name))
+                if (wipe) {
+                    // Typical USB 3 sticks write 30–100 MB/s; estimate with the slow end.
+                    val seconds = (vol.free + vol.used) / (30L shl 20)
+                    Text(
+                        stringResource(R.string.drive_wipe_time, Format.size(vol.total), Format.duration(seconds)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { understood = !understood }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = understood, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.drive_erase_confirm, vol.name))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); Graph.transfers.eraseDrive(vol, overwrite = wipe) }, enabled = understood) {
+                Text(stringResource(R.string.erase), color = if (understood) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 /** A plugged-in drive Android can't read (e.g. NTFS) or is still checking. */
 @Composable
 private fun UnreadableVolumeCard(vol: Volume) {
@@ -380,7 +463,7 @@ private fun UnreadableVolumeCard(vol: Volume) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -> Unit) {
+private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onDriveAction: ((DriveAction) -> Unit)? = null, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -416,7 +499,26 @@ private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -
                     "${(vol.used * 100 / vol.total.coerceAtLeast(1))}%",
                     style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                if (onDriveAction != null) Box {
+                    var menu by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.drive_format)) }, leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                            onClick = { menu = false; onDriveAction(DriveAction.FORMAT) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.drive_erase)) }, leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
+                            onClick = { menu = false; onDriveAction(DriveAction.ERASE) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.drive_wipe)) }, leadingIcon = { Icon(Icons.Rounded.DeleteForever, null) },
+                            onClick = { menu = false; onDriveAction(DriveAction.WIPE) },
+                        )
+                    }
+                } else Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(16.dp))
             val segments = if (breakdown != null) listOf(

@@ -108,6 +108,7 @@ private fun JobKind.icon(): ImageVector = when (this) {
     JobKind.EXTRACT -> Icons.Rounded.Unarchive
     JobKind.OPEN -> Icons.Rounded.Download
     JobKind.CLEAN -> Icons.Rounded.LocationOff
+    JobKind.ERASE -> Icons.Rounded.Delete
 }
 
 @Composable
@@ -123,6 +124,7 @@ fun JobCard(job: TransferJob) {
             JobKind.EXTRACT -> R.string.job_extract
             JobKind.OPEN -> R.string.job_open
             JobKind.CLEAN -> R.string.job_clean
+            JobKind.ERASE -> R.string.job_erase
         }
     )
     Card(
@@ -152,7 +154,7 @@ fun JobCard(job: TransferJob) {
                         style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH || job.kind == JobKind.CLEAN) verb else "$verb → ${job.targetLabel}",
+                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH || job.kind == JobKind.CLEAN) verb else if (job.kind == JobKind.ERASE) "$verb: ${job.targetLabel}" else "$verb → ${job.targetLabel}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

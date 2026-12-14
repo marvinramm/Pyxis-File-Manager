@@ -35,11 +35,29 @@ object Trash {
         internal fun removeInfo() = info.delete()
     }
 
+    /** Volumes whose trash is listed (USB drives too, in case something was trashed there before). */
     private fun volumeRoots(): List<String> =
-        runCatching { MediaIndex.volumes(Graph.app).map { it.path } }.getOrDefault(emptyList())
+        runCatching { MediaIndex.volumes(Graph.app).filter { it.readable }.map { it.path } }.getOrDefault(emptyList())
+
+    /**
+     * Volumes that get a trash. Not USB drives: they are unplugged and used on other computers,
+     * where a hidden trash folder would only waste space, so deleting there is permanent.
+     */
+    private fun trashRoots(): List<String> {
+        // Asked per selected item while the selection menu is drawn: cache briefly.
+        val now = System.currentTimeMillis()
+        cachedRoots?.let { (at, roots) -> if (now - at < 5_000) return roots }
+        val roots = runCatching {
+            MediaIndex.volumes(Graph.app).filter { it.state == app.pyxis.files.media.VolumeState.READY && !it.usb }.map { it.path }
+        }.getOrDefault(emptyList())
+        cachedRoots = now to roots
+        return roots
+    }
+
+    @Volatile private var cachedRoots: Pair<Long, List<String>>? = null
 
     private fun rootOf(path: String): String? =
-        volumeRoots().filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length }
+        trashRoots().filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length }
 
     /** True if the file lives in a trash folder (so deleting it should be permanent). */
     fun isInTrash(path: String) = path.contains("/$DIR/")
