@@ -293,7 +293,9 @@ object FileDetails {
             exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it > 0 }?.let {
                 add(if (it < 1) "1/${(1 / it).roundToInt()} s" else DecimalFormat("0.#").format(it) + " s")
             }
-            exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 }?.let { add("ISO $it") }
+            // Tag 0x8827: called "PhotographicSensitivity" since Android 9, "ISOSpeedRatings" before.
+            (exif.getAttributeInt("PhotographicSensitivity", 0).takeIf { it > 0 } ?: exif.getAttributeInt("ISOSpeedRatings", 0))
+                .takeIf { it > 0 }?.let { add("ISO $it") }
         }
         if (exposure.isNotEmpty()) out += Detail(R.string.meta_exposure, exposure.joinToString(" · "))
         val focal = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0)
