@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,11 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.pyxis.files.Graph
 import app.pyxis.files.R
@@ -49,23 +54,47 @@ private val invalidChars = Regex("[\\\\/:*?\"<>|]")
 fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     // Pre-select the name without the extension, like desktop file managers do.
     val stem = if (initial.contains('.') && !initial.startsWith('.')) initial.substringBeforeLast('.').length else initial.length
-    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, stem))) }
+    // State-based text field: unlike the TextFieldValue one it scrolls the text along when the
+    // cursor/selection handle is dragged past the edge of the field, so long names stay editable.
+    val state = rememberTextFieldState(initial, TextRange(0, stem))
     val focus = remember { FocusRequester() }
-    val name = value.text.trim()
+    val interaction = remember { MutableInteractionSource() }
+    val text = state.text.toString()
+    val name = text.trim()
     val valid = name.isNotEmpty() && name != "." && name != ".." && !invalidChars.containsMatchIn(name)
+    val showError = text.isNotEmpty() && !valid
+    val colors = OutlinedTextFieldDefaults.colors()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                isError = value.text.isNotEmpty() && !valid,
-                supportingText = { if (value.text.isNotEmpty() && !valid) Text(stringResource(R.string.invalid_name)) },
+            BasicTextField(
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(if (showError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(name) }),
+                onKeyboardAction = { if (valid) onConfirm(name) },
+                interactionSource = interaction,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                decorator = { innerTextField ->
+                    OutlinedTextFieldDefaults.DecorationBox(
+                        value = text,
+                        innerTextField = innerTextField,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = VisualTransformation.None,
+                        interactionSource = interaction,
+                        isError = showError,
+                        supportingText = { if (showError) Text(stringResource(R.string.invalid_name)) },
+                        colors = colors,
+                        container = {
+                            OutlinedTextFieldDefaults.Container(
+                                enabled = true, isError = showError, interactionSource = interaction, colors = colors,
+                            )
+                        },
+                    )
+                },
             )
         },
         confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = valid) { Text(confirm) } },

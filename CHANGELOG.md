@@ -4,6 +4,11 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-14
+
+### Fixed
+- **Renaming long names:** when you drag the cursor to the edge of the name field (rename, new folder, new file, compress), the text now scrolls along, so you can reach and edit the hidden part of the name.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
@@ -70,7 +75,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.3.0...HEAD
+[Unreleased]: ../../compare/v1.3.1...HEAD
+[1.3.1]: ../../releases/tag/v1.3.1
 [1.3.0]: ../../releases/tag/v1.3.0
 [1.2.2]: ../../releases/tag/v1.2.2
 [1.2.1]: ../../releases/tag/v1.2.1
