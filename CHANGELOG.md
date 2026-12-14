@@ -4,6 +4,8 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
 ### Added
 - **Connection info in Transfers:** shows the Wi-Fi standard (Wi-Fi 4/5/6/6E/7, 802.11n/ac/ax/be), band (2.4/5/6 GHz), receive/transmit link rate, signal strength and a realistic SMB speed for that link. On Ethernet it shows the line speed (e.g. Gigabit Ethernet), if the device reveals it. Tips appear for 2.4 GHz, weak signal or 100 Mbit links.
 - **Pause and resume transfers:** each copy, move, upload, download, delete or zip job can be paused and resumed; "Pause all" / "Resume all" in the notification. Paused time is left out of the average speed.
@@ -80,7 +82,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.3.1...HEAD
+[Unreleased]: ../../compare/v1.4.0...HEAD
+[1.4.0]: ../../releases/tag/v1.4.0
 [1.3.1]: ../../releases/tag/v1.3.1
 [1.3.0]: ../../releases/tag/v1.3.0
 [1.2.2]: ../../releases/tag/v1.2.2

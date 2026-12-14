@@ -12,8 +12,8 @@ android {
         applicationId = "app.pyxis.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.3.1"
+        versionCode = 8
+        versionName = "1.4.0"
 
         // Only the languages Pyxis is translated into (also strips library translations).
         resourceConfigurations += listOf("en", "de", "fr", "es", "it", "nl", "pt", "pl")
