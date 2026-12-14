@@ -211,7 +211,7 @@ class ScreenshotRenderer {
             job(4, JobKind.COPY, "Road Trip.mp4", "Download", JobProgress(JobState.RUNNING, 1_610_000_000, 2_147_483_648, 0, 1, "Road Trip.mp4", 108_000_000.0)),
             job(5, JobKind.COPY, "Northern Lights (4K).mkv", "Movies", JobProgress(JobState.RUNNING, 1_180_000_000, 4_718_592_000, 0, 1, "Northern Lights (4K).mkv", 96_500_000.0)),
         )
-        shoot("transfers", base.copy(accent = 0xFF059669)) { TransfersScreen(jobs) }
+        shoot("transfers", base.copy(accent = 0xFF059669)) { TransfersScreen(jobs, app.pyxis.files.transfer.LinkInfo.Wifi(6, "802.11ax", false, "5", 1201, 1201, -54, false)) }
     }
 
     @Test

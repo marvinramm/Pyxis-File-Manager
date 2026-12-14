@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Card
@@ -62,7 +64,7 @@ import app.pyxis.files.ui.browser.Message
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransfersScreen(preview: List<TransferJob>? = null) {
+fun TransfersScreen(preview: List<TransferJob>? = null, previewLink: app.pyxis.files.transfer.LinkInfo? = null) {
     val nav = LocalNavigator.current
     val live by Graph.transfers.jobs.collectAsState()
     val jobs = preview ?: live
@@ -79,13 +81,17 @@ fun TransfersScreen(preview: List<TransferJob>? = null) {
         },
     ) { padding ->
         if (jobs.isEmpty()) {
-            Box(Modifier.padding(padding)) { Message(Icons.Rounded.SwapVert, stringResource(R.string.no_transfers)) }
+            Column(Modifier.padding(padding)) {
+                Box(Modifier.padding(16.dp)) { LinkCard(previewLink) }
+                Box(Modifier.weight(1f)) { Message(Icons.Rounded.SwapVert, stringResource(R.string.no_transfers)) }
+            }
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item(key = "link") { LinkCard(previewLink) }
                 items(jobs.reversed(), key = { it.id }) { JobCard(it) }
             }
         }
@@ -148,6 +154,10 @@ fun JobCard(job: TransferJob) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (p.isActive && job.canPause) {
+                    if (p.paused) IconButton(onClick = { Graph.transfers.resume(job.id) }) { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.resume)) }
+                    else IconButton(onClick = { Graph.transfers.pause(job.id) }) { Icon(Icons.Rounded.Pause, stringResource(R.string.pause)) }
+                }
                 if (p.isActive) IconButton(onClick = { Graph.transfers.cancel(job.id) }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
             }
             Spacer(Modifier.height(12.dp))
@@ -155,7 +165,7 @@ fun JobCard(job: TransferJob) {
                 JobState.QUEUED -> {
                     LinearProgressIndicator(Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round)
                     Spacer(Modifier.height(8.dp))
-                    Status(stringResource(R.string.queued))
+                    Status(stringResource(if (p.paused) R.string.paused else R.string.queued))
                 }
                 JobState.RUNNING -> {
                     if (p.bytesTotal > 0 || p.filesTotal > 0) {
@@ -168,14 +178,15 @@ fun JobCard(job: TransferJob) {
                             else "${p.filesDone} / ${p.filesTotal}",
                             Modifier.weight(1f),
                         )
-                        if (p.bytesPerSecond > 0) Status(
+                        if (p.paused) Status(stringResource(R.string.paused), color = MaterialTheme.colorScheme.tertiary)
+                        else if (p.bytesPerSecond > 0) Status(
                             Format.speed(p.bytesPerSecond) + if (p.etaSeconds >= 0) " · " + Format.duration(p.etaSeconds) else "",
                         )
                     }
                     if (p.current.isNotEmpty()) Status(p.current, maxLines = 1)
                 }
                 JobState.DONE -> {
-                    val secs = ((p.finishedAt - p.startedAt) / 1000.0).coerceAtLeast(0.001)
+                    val secs = p.activeSeconds
                     Status(
                         if (p.bytesTotal > 0) stringResource(R.string.done_summary, Format.size(p.bytesTotal), Format.duration(secs.toLong()), Format.speed(p.bytesTotal / secs))
                         else stringResource(R.string.done)

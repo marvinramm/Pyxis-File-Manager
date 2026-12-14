@@ -25,6 +25,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -54,6 +55,10 @@ data class JobProgress(
     val error: String? = null,
     val startedAt: Long = 0,
     val finishedAt: Long = 0,
+    /** Paused by the user; the job keeps its place and continues where it stopped. */
+    val paused: Boolean = false,
+    /** Time spent paused, left out of the average speed. */
+    val pausedMillis: Long = 0,
 ) {
     val fraction: Float
         get() = when {
@@ -62,8 +67,11 @@ data class JobProgress(
             else -> 0f
         }
     val etaSeconds: Long
-        get() = if (bytesPerSecond > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / bytesPerSecond).toLong() else -1
+        get() = if (!paused && bytesPerSecond > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / bytesPerSecond).toLong() else -1
     val isActive: Boolean get() = state == JobState.QUEUED || state == JobState.RUNNING
+
+    /** Wall time the job actually ran, in seconds (pauses excluded). */
+    val activeSeconds: Double get() = ((finishedAt - startedAt - pausedMillis) / 1000.0).coerceAtLeast(0.001)
 }
 
 class TransferJob(
@@ -80,6 +88,56 @@ class TransferJob(
     internal val result = CompletableDeferred<File>()
 
     val title: String get() = if (items.size == 1) items[0].name else "${items.size} items"
+
+    // ------------------------------------------------------------ pause / resume
+    private val gate = java.util.concurrent.locks.ReentrantLock()
+    private val resumed = gate.newCondition()
+    @Volatile private var pausedFlag = false
+    private var pausedSince = 0L
+
+    /** "Open" downloads are waited on by the user, so only real transfers can pause. */
+    val canPause: Boolean get() = kind != JobKind.OPEN
+
+    internal fun setPaused(paused: Boolean) {
+        gate.lock()
+        try {
+            if (pausedFlag == paused) return
+            pausedFlag = paused
+            val now = System.currentTimeMillis()
+            if (paused) {
+                pausedSince = now
+                _progress.update { it.copy(paused = true, bytesPerSecond = 0.0) }
+            } else {
+                // Time paused while still queued doesn't count: the job hadn't started yet.
+                val started = _progress.value.startedAt
+                val extra = if (pausedSince > 0 && started > 0) now - maxOf(pausedSince, started) else 0
+                pausedSince = 0
+                _progress.update { it.copy(paused = false, pausedMillis = it.pausedMillis + extra.coerceAtLeast(0)) }
+            }
+            resumed.signalAll()
+        } finally {
+            gate.unlock()
+        }
+    }
+
+    /**
+     * Blocks the calling transfer thread while the job is paused. Called between chunks, so a
+     * pause takes effect within one chunk; open network files simply stay open meanwhile.
+     */
+    internal fun awaitIfPaused() {
+        if (!pausedFlag) return
+        gate.lock()
+        try {
+            while (pausedFlag) resumed.await(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } finally {
+            gate.unlock()
+        }
+    }
+
+    /** Suspending variant for job steps that run in a coroutine (delete, zip). */
+    internal suspend fun awaitResumed() {
+        if (pausedFlag) progress.first { !it.paused }
+    }
 }
 
 /**
@@ -121,6 +179,7 @@ class TransferManager(private val context: Context) {
         job._progress.update { it.copy(state = JobState.RUNNING, startedAt = System.currentTimeMillis()) }
         try {
             body(job)
+            job.setPaused(false)
             job._progress.update { it.copy(state = JobState.DONE, finishedAt = System.currentTimeMillis(), bytesPerSecond = 0.0) }
             notifyFinished(job)
         } catch (e: CancellationException) {
@@ -140,7 +199,7 @@ class TransferManager(private val context: Context) {
         if (job.kind == JobKind.OPEN || job.kind == JobKind.DELETE || job.kind == JobKind.TRASH) return
         val p = job.progress.value
         val ok = p.state == JobState.DONE
-        val secs = ((p.finishedAt - p.startedAt) / 1000.0).coerceAtLeast(0.001)
+        val secs = p.activeSeconds
         val text = if (!ok) p.error ?: context.getString(app.pyxis.files.R.string.failed)
         else if (p.bytesTotal > 0) context.getString(
             app.pyxis.files.R.string.done_summary, app.pyxis.files.core.Format.size(p.bytesTotal),
@@ -172,8 +231,20 @@ class TransferManager(private val context: Context) {
     }
 
     fun cancel(id: Int) {
-        _jobs.value.firstOrNull { it.id == id }?.job?.cancel()
+        val job = _jobs.value.firstOrNull { it.id == id } ?: return
+        job.job?.cancel()
+        job.setPaused(false) // wakes a paused transfer thread so it sees the cancellation
     }
+
+    fun pause(id: Int) = _jobs.value.firstOrNull { it.id == id }?.takeIf { it.canPause && it.progress.value.isActive }?.setPaused(true)
+
+    fun resume(id: Int) = _jobs.value.firstOrNull { it.id == id }?.setPaused(false)
+
+    val anyPaused: Boolean get() = _jobs.value.any { it.progress.value.isActive && it.progress.value.paused }
+
+    fun pauseAll() = _jobs.value.forEach { pause(it.id) }
+
+    fun resumeAll() = _jobs.value.forEach { resume(it.id) }
 
     fun clearFinished() = _jobs.update { list -> list.filter { it.progress.value.isActive } }
 
@@ -242,9 +313,10 @@ class TransferManager(private val context: Context) {
                 val workerJobs = (1..workers).map {
                     launch(Dispatchers.IO) {
                         for (p in queue) {
+                            job.awaitIfPaused()
                             ensureActive()
                             job._progress.update { it.copy(current = p.src.name) }
-                            copyFile(p.src, p.dst, chunk, depth, done)
+                            copyFile(job, p.src, p.dst, chunk, depth, done)
                             filesDone.incrementAndGet()
                             job._progress.update { it.copy(filesDone = filesDone.get()) }
                             if (!p.dst.isSmb) synchronized(scanned) { scanned += p.dst.path }
@@ -294,22 +366,27 @@ class TransferManager(private val context: Context) {
             val now = System.nanoTime()
             val bytes = done.get()
             val instant = (bytes - lastBytes) / ((now - lastTime) / 1e9)
-            speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3
             lastBytes = bytes
             lastTime = now
+            if (job.progress.value.paused) {
+                speed = 0.0
+                job._progress.update { it.copy(bytesDone = bytes, bytesPerSecond = 0.0) }
+                continue
+            }
+            speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3
             job._progress.update { it.copy(bytesDone = bytes, bytesPerSecond = speed) }
         }
     }
 
     /** Copies one file using the fastest path available for the pair of sources. */
-    private suspend fun copyFile(src: FileItem, dst: Location, chunk: Int, depth: Int, done: AtomicLong) {
+    private suspend fun copyFile(job: TransferJob, src: FileItem, dst: Location, chunk: Int, depth: Int, done: AtomicLong) {
         val srcSource = Graph.source(src.location)
         val dstSource = Graph.source(dst)
         val ctx = coroutineContext
         try {
             when {
                 srcSource is LocalSource && dstSource is LocalSource -> {
-                    srcSource.fastCopy(src.location.path, dst.path, { done.addAndGet(it) }, { !ctx.isActive })
+                    srcSource.fastCopy(src.location.path, dst.path, { done.addAndGet(it) }, { job.awaitIfPaused(); !ctx.isActive })
                     return
                 }
                 srcSource is SmbSource && srcSource === dstSource && srcSource.serverSideCopy(src.location.path, dst.path) -> {
@@ -320,7 +397,7 @@ class TransferManager(private val context: Context) {
             val reader = srcSource.openReader(src.location.path, chunk, depth)
             reader.use {
                 dstSource.openWriter(dst.path, reader.size, chunk, depth).use { writer ->
-                    pump(reader, writer, { ctx.isActive }) { done.addAndGet(it) }
+                    pump(reader, writer, { job.awaitIfPaused(); ctx.isActive }) { done.addAndGet(it) }
                 }
             }
             when (dstSource) {
@@ -377,6 +454,7 @@ class TransferManager(private val context: Context) {
                             dst.openWriter(target.path, item.size.coerceAtLeast(0), chunk, depth).use { writer ->
                                 var offset = 0L
                                 while (true) {
+                                    job.awaitIfPaused()
                                     coroutineContext.ensureActive()
                                     val buf = ByteArray(chunk)
                                     var n = 0
@@ -415,6 +493,7 @@ class TransferManager(private val context: Context) {
         enqueue(if (willTrash(items, permanent)) JobKind.TRASH else JobKind.DELETE, items, null, items.firstOrNull()?.location?.parent?.name ?: "") { job ->
             job._progress.update { it.copy(filesTotal = items.size) }
             items.forEachIndexed { i, item ->
+                job.awaitResumed()
                 coroutineContext.ensureActive()
                 job._progress.update { it.copy(current = item.name) }
                 if (!permanent && Graph.settings.value.useTrash && !item.location.isSmb && Trash.canTrash(item.location.path)) {
@@ -448,12 +527,15 @@ class TransferManager(private val context: Context) {
                 ZipOutputStream(out.outputStream().buffered(1 shl 16)).use { zos ->
                     var bytes = 0L
                     entries.forEachIndexed { i, (item, name) ->
+                        job.awaitResumed()
                         coroutineContext.ensureActive()
                         zos.putNextEntry(ZipEntry(name).apply { time = item.lastModified })
                         if (!item.isDirectory) {
                             Graph.source(item.location).openInputStream(item.location.path).use { input ->
                                 val buf = ByteArray(1 shl 16)
                                 while (true) {
+                                    job.awaitIfPaused()
+                                    coroutineContext.ensureActive()
                                     val n = input.read(buf)
                                     if (n < 0) break
                                     zos.write(buf, 0, n)
@@ -480,6 +562,7 @@ class TransferManager(private val context: Context) {
             ZipInputStream(Graph.source(archive.location).openInputStream(archive.location.path).buffered(1 shl 16)).use { zis ->
                 var count = 0
                 while (true) {
+                    job.awaitResumed()
                     coroutineContext.ensureActive()
                     val entry = zis.nextEntry ?: break
                     val out = File(root, entry.name).canonicalFile
@@ -490,6 +573,8 @@ class TransferManager(private val context: Context) {
                         out.outputStream().buffered(1 shl 16).use { os ->
                             val buf = ByteArray(1 shl 16)
                             while (true) {
+                                job.awaitIfPaused()
+                                coroutineContext.ensureActive()
                                 val n = zis.read(buf)
                                 if (n < 0) break
                                 os.write(buf, 0, n)
@@ -523,7 +608,7 @@ class TransferManager(private val context: Context) {
             val done = AtomicLong(0)
             coroutineScope {
                 val ticker = launch { tick(job, done) }
-                copyFile(item, Location.local(target.path), s.smbChunkKb * 1024, s.smbPipeline, done)
+                copyFile(job, item, Location.local(target.path), s.smbChunkKb * 1024, s.smbPipeline, done)
                 ticker.cancel()
             }
             job._progress.update { it.copy(filesDone = 1, bytesDone = done.get()) }

@@ -4,6 +4,11 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+### Added
+- **Connection info in Transfers:** shows the Wi-Fi standard (Wi-Fi 4/5/6/6E/7, 802.11n/ac/ax/be), band (2.4/5/6 GHz), receive/transmit link rate, signal strength and a realistic SMB speed for that link. On Ethernet it shows the line speed (e.g. Gigabit Ethernet), if the device reveals it. Tips appear for 2.4 GHz, weak signal or 100 Mbit links.
+- **Pause and resume transfers:** each copy, move, upload, download, delete or zip job can be paused and resumed; "Pause all" / "Resume all" in the notification. Paused time is left out of the average speed.
+- **File details in Info:** duration, resolution, frame rate, video/audio codec (incl. HDR10/HLG, channels, sample rate), audio and subtitle tracks, bitrate and tags (title, artist, album, year, genre…) for videos and music; resolution, camera, exposure, focal length and GPS for photos; pages and version for PDFs; app name, package, version and required Android version for APKs; contents and unpacked size for ZIPs; lines and words for text files. Works for network files too (read on demand, without downloading the whole file).
+
 ## [1.3.1] - 2026-12-14
 
 ### Fixed

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
@@ -42,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import app.pyxis.files.Graph
 import app.pyxis.files.R
 import app.pyxis.files.core.FileItem
+import app.pyxis.files.media.Detail
+import app.pyxis.files.media.FileDetails
 import app.pyxis.files.core.Format
 import app.pyxis.files.transfer.ConflictPolicy
 import kotlinx.coroutines.Dispatchers
@@ -207,7 +211,7 @@ fun PropertiesDialog(items: List<FileItem>, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(single?.name ?: Graph.app.resources.getQuantityString(R.plurals.items_selected, items.size, items.size)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (single != null) {
                     Prop(stringResource(R.string.prop_location), single.location.parent?.path ?: "/")
                     if (single.location.isSmb) {
@@ -217,6 +221,7 @@ fun PropertiesDialog(items: List<FileItem>, onDismiss: () -> Unit) {
                         Prop(stringResource(R.string.prop_modified), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(single.lastModified)))
                     }
                     if (!single.isDirectory) Prop(stringResource(R.string.prop_type), single.mimeType)
+                    if (FileDetails.supports(single)) Details(single)
                     if (!single.isDirectory) Checksums(single)
                 }
                 val s = stats
@@ -231,6 +236,19 @@ fun PropertiesDialog(items: List<FileItem>, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
+}
+
+/** Duration, resolution, codecs, tags, camera data, pages… depending on the file type. */
+@Composable
+private fun Details(item: FileItem) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var details by remember(item) { mutableStateOf<List<Detail>?>(null) }
+    LaunchedEffect(item) {
+        details = withContext(Dispatchers.IO) { FileDetails.read(context.applicationContext, item) }
+    }
+    val d = details
+    if (d == null) Prop(stringResource(R.string.meta_details), stringResource(R.string.reading_details))
+    else d.forEach { Prop(stringResource(it.label), it.value) }
 }
 
 /** MD5 / SHA-1 / SHA-256 on demand, e.g. to verify downloads or backups. */

@@ -57,9 +57,12 @@ class TransferService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL_ALL) {
-            Graph.transfers.jobs.value.forEach { Graph.transfers.cancel(it.id) }
+        when (intent?.action) {
+            ACTION_CANCEL_ALL -> Graph.transfers.jobs.value.forEach { Graph.transfers.cancel(it.id) }
+            ACTION_PAUSE_ALL -> Graph.transfers.pauseAll()
+            ACTION_RESUME_ALL -> Graph.transfers.resumeAll()
         }
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, build())
         return START_NOT_STICKY
     }
 
@@ -69,12 +72,14 @@ class TransferService : Service() {
         val bytesTotal = active.sumOf { it.progress.value.bytesTotal }
         val speed = active.sumOf { it.progress.value.bytesPerSecond }
         val first = active.firstOrNull()
+        val allPaused = active.isNotEmpty() && active.all { it.progress.value.paused }
         val title = when {
             active.isEmpty() -> getString(R.string.transfers_finishing)
+            allPaused -> getString(R.string.paused) + ": " + (if (active.size == 1) first!!.title else resources.getQuantityString(R.plurals.transfers_running, active.size, active.size))
             active.size == 1 -> getString(verbOf(first!!.kind)) + ": " + first.title
             else -> resources.getQuantityString(R.plurals.transfers_running, active.size, active.size)
         }
-        val eta = if (speed > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / speed).toLong() else -1
+        val eta = if (!allPaused && speed > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / speed).toLong() else -1
         val text = when {
             bytesTotal > 0 -> buildString {
                 append(Format.size(bytesDone)).append(" / ").append(Format.size(bytesTotal))
@@ -90,6 +95,10 @@ class TransferService : Service() {
         val cancel = PendingIntent.getService(
             this, 1, Intent(this, TransferService::class.java).setAction(ACTION_CANCEL_ALL), PendingIntent.FLAG_IMMUTABLE
         )
+        val toggle = PendingIntent.getService(
+            this, 3, Intent(this, TransferService::class.java).setAction(if (allPaused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val percent = if (bytesTotal > 0) (bytesDone * 100 / bytesTotal).toInt() else 0
         return NotificationCompat.Builder(this, PyxisApp.CHANNEL_TRANSFERS)
             .setSmallIcon(R.drawable.ic_stat_transfer)
@@ -104,6 +113,7 @@ class TransferService : Service() {
             .setSilent(true)
             .setProgress(100, percent, bytesTotal <= 0)
             .setContentIntent(open)
+            .addAction(0, getString(if (allPaused) R.string.resume_all else R.string.pause_all), toggle)
             .addAction(0, getString(R.string.cancel_all), cancel)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
@@ -128,6 +138,8 @@ class TransferService : Service() {
 
         private const val NOTIFICATION_ID = 42
         private const val ACTION_CANCEL_ALL = "app.pyxis.files.CANCEL_ALL"
+        private const val ACTION_PAUSE_ALL = "app.pyxis.files.PAUSE_ALL"
+        private const val ACTION_RESUME_ALL = "app.pyxis.files.RESUME_ALL"
     }
 }
 
