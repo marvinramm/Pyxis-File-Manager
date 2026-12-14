@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Environment
 import android.os.StatFs
 import android.os.storage.StorageManager
+import android.os.storage.StorageVolume
 import android.provider.MediaStore
 import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.FileType
@@ -14,8 +15,21 @@ import java.io.File
 
 enum class Category { IMAGES, VIDEOS, AUDIO, DOCUMENTS, DOWNLOADS, APKS, ARCHIVES, RECENT, LARGE }
 
-data class Volume(val name: String, val path: String, val free: Long, val total: Long, val primary: Boolean) {
+enum class VolumeState { READY, READ_ONLY, CHECKING, UNREADABLE }
+
+data class Volume(
+    val name: String,
+    val path: String,
+    val free: Long,
+    val total: Long,
+    val primary: Boolean,
+    val removable: Boolean = !primary,
+    /** A USB drive (OTG stick, card reader, SSD) as opposed to a built-in SD card slot. */
+    val usb: Boolean = false,
+    val state: VolumeState = VolumeState.READY,
+) {
     val used: Long get() = total - free
+    val readable: Boolean get() = state == VolumeState.READY || state == VolumeState.READ_ONLY
 }
 
 data class StorageBreakdown(val images: Long, val videos: Long, val audio: Long, val documents: Long, val other: Long)
@@ -37,22 +51,65 @@ object MediaIndex {
     )
     private val archiveExt = listOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz")
 
+    /**
+     * Internal storage, SD cards and USB drives. [Context.getExternalFilesDirs] leaves out
+     * "transient" devices such as USB sticks, so the full list comes from [StorageManager].
+     */
     fun volumes(context: Context): List<Volume> {
         val sm = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
-        return context.getExternalFilesDirs(null).filterNotNull().mapNotNull { dir ->
-            val root = dir.absolutePath.substringBefore("/Android/data")
-            val f = File(root)
-            if (!f.exists()) return@mapNotNull null
-            val stat = runCatching { StatFs(root) }.getOrNull() ?: return@mapNotNull null
-            val vol = sm.getStorageVolume(f)
+        val permanent = context.getExternalFilesDirs(null).filterNotNull()
+            .map { it.absolutePath.substringBefore("/Android/data") }.toSet()
+        val all = runCatching { sm.storageVolumes }.getOrDefault(emptyList()).mapNotNull { vol ->
+            val name = vol.getDescription(context)
+            val state = vol.state
+            val mounted = state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
+            val dir = volumeDir(vol)
+            val usb = !vol.isPrimary && (name.contains("USB", ignoreCase = true) || (dir != null && dir.path !in permanent))
+            if (!mounted || dir == null) {
+                // Plugged in but not readable (e.g. NTFS on most phones, or still being checked).
+                if (vol.isPrimary || state == Environment.MEDIA_REMOVED || state == Environment.MEDIA_BAD_REMOVAL ||
+                    state == Environment.MEDIA_EJECTING || state == Environment.MEDIA_UNMOUNTED
+                ) return@mapNotNull null
+                return@mapNotNull Volume(
+                    name = name, path = "/storage/" + (vol.uuid ?: name), free = 0, total = 0, primary = false,
+                    removable = true, usb = usb, state = if (state == Environment.MEDIA_CHECKING) VolumeState.CHECKING else VolumeState.UNREADABLE,
+                )
+            }
+            val stat = runCatching { StatFs(dir.path) }.getOrNull() ?: return@mapNotNull null
+            // Before Android 11 apps may only read removable media through file paths.
+            val readOnly = state == Environment.MEDIA_MOUNTED_READ_ONLY ||
+                (!vol.isPrimary && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R)
             Volume(
-                name = vol?.getDescription(context) ?: f.name,
-                path = root,
-                free = stat.availableBytes,
-                total = stat.totalBytes,
+                name = name, path = dir.path, free = stat.availableBytes, total = stat.totalBytes, primary = vol.isPrimary,
+                removable = vol.isRemovable, usb = usb, state = if (readOnly) VolumeState.READ_ONLY else VolumeState.READY,
+            )
+        }
+        if (all.isNotEmpty()) return all.distinctBy { it.path }.sortedBy { if (it.primary) 0 else if (!it.usb) 1 else 2 }
+        // Fallback: the old way (no USB drives).
+        return permanent.mapNotNull { root ->
+            val stat = runCatching { StatFs(root) }.getOrNull() ?: return@mapNotNull null
+            val vol = sm.getStorageVolume(File(root))
+            Volume(
+                name = vol?.getDescription(context) ?: File(root).name, path = root, free = stat.availableBytes, total = stat.totalBytes,
                 primary = vol?.isPrimary ?: (root == Environment.getExternalStorageDirectory().absolutePath),
             )
-        }.distinctBy { it.path }
+        }
+    }
+
+    /** The mount point of a volume: public API from Android 11, /storage/<uuid> before. */
+    private fun volumeDir(vol: StorageVolume): File? {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) return vol.directory
+        if (vol.isPrimary) return Environment.getExternalStorageDirectory()
+        return vol.uuid?.let { File("/storage/$it") }?.takeIf { it.exists() }
+    }
+
+    /** Display name of the volume whose root is exactly [path] ("USB drive", "SD card"), else null. */
+    fun volumeName(context: Context, path: String): String? {
+        val sm = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+        val vol = runCatching { sm.getStorageVolume(File(path)) }.getOrNull() ?: return null
+        if (vol.isPrimary) return null
+        val dir = volumeDir(vol) ?: return null
+        return if (dir.path.trimEnd('/') == path.trimEnd('/')) vol.getDescription(context) else null
     }
 
     suspend fun query(context: Context, category: Category, limit: Int = 2000): List<FileItem> = withContext(Dispatchers.IO) {

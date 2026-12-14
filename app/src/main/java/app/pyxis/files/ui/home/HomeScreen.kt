@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.SdCard
+import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AssistChip
@@ -62,6 +63,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -152,6 +154,31 @@ fun HomeScreen(preview: HomeData? = null) {
     val settings by Graph.settings.state.collectAsState()
     val servers by Graph.servers.servers.collectAsState()
     var data by remember { mutableStateOf(preview ?: HomeData(emptyList(), null, emptyList())) }
+    // Bumped when a USB drive or SD card is plugged in, removed or finished checking.
+    var mounts by remember { mutableIntStateOf(0) }
+    if (preview == null) androidx.compose.runtime.DisposableEffect(Unit) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, intent: android.content.Intent?) { mounts++ }
+        }
+        val filter = android.content.IntentFilter().apply {
+            listOf(
+                android.content.Intent.ACTION_MEDIA_MOUNTED, android.content.Intent.ACTION_MEDIA_UNMOUNTED,
+                android.content.Intent.ACTION_MEDIA_EJECT, android.content.Intent.ACTION_MEDIA_REMOVED,
+                android.content.Intent.ACTION_MEDIA_BAD_REMOVAL, android.content.Intent.ACTION_MEDIA_UNMOUNTABLE,
+                android.content.Intent.ACTION_MEDIA_CHECKING,
+            ).forEach { addAction(it) }
+            addDataScheme("file")
+        }
+        androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    LaunchedEffect(mounts) {
+        if (preview == null && mounts > 0) {
+            // A drive changed: refresh the storage cards only.
+            kotlinx.coroutines.delay(500)
+            data = data.copy(volumes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaIndex.volumes(context) })
+        }
+    }
     LaunchedEffect(preview) {
         if (preview != null) return@LaunchedEffect
         val vols = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaIndex.volumes(context) }
@@ -192,7 +219,10 @@ fun HomeScreen(preview: HomeData? = null) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(data.volumes, key = { it.path }) { vol ->
-                StorageCard(vol, if (vol.primary) data.breakdown else null) { nav.openAnalyzer(vol) }
+                if (vol.readable) StorageCard(vol, if (vol.primary) data.breakdown else null) {
+                    // Drives without a media index open as a folder; the analysis is for built-in storage.
+                    if (vol.usb) nav.openFolder(app.pyxis.files.core.Location.local(vol.path)) else nav.openAnalyzer(vol)
+                } else UnreadableVolumeCard(vol)
             }
             item { QuickAccess(data.volumes.firstOrNull { it.primary }?.path) }
             item { CategoryGrid { nav.openCategory(it) } }
@@ -324,6 +354,30 @@ private fun SectionHeader(title: String, actions: @Composable () -> Unit) {
     }
 }
 
+/** A plugged-in drive Android can't read (e.g. NTFS) or is still checking. */
+@Composable
+private fun UnreadableVolumeCard(vol: Volume) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) { Icon(if (vol.usb) Icons.Rounded.Usb else Icons.Rounded.SdCard, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(vol.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(if (vol.state == app.pyxis.files.media.VolumeState.CHECKING) R.string.volume_checking else R.string.volume_unreadable),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -> Unit) {
@@ -338,7 +392,13 @@ private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -
                     Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (vol.primary) Icons.Rounded.PhoneAndroid else Icons.Rounded.SdCard, null, tint = MaterialTheme.colorScheme.onPrimary)
+                    Icon(
+                        when {
+                            vol.primary -> Icons.Rounded.PhoneAndroid
+                            vol.usb -> Icons.Rounded.Usb
+                            else -> Icons.Rounded.SdCard
+                        }, null, tint = MaterialTheme.colorScheme.onPrimary,
+                    )
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -347,7 +407,8 @@ private fun StorageCard(vol: Volume, breakdown: StorageBreakdown?, onClick: () -
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        stringResource(R.string.used_of, Format.size(vol.used), Format.size(vol.total)),
+                        stringResource(R.string.used_of, Format.size(vol.used), Format.size(vol.total)) +
+                            if (vol.state == app.pyxis.files.media.VolumeState.READ_ONLY) " · " + stringResource(R.string.read_only) else "",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
                 }

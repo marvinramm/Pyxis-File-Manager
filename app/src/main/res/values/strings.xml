@@ -374,4 +374,7 @@
     <string name="share_clean">Remove and share</string>
     <string name="share_as_is">Share as is</string>
     <string name="removing_hidden_data">Removing hidden data…</string>
+    <string name="read_only">read-only</string>
+    <string name="volume_checking">Checking the drive…</string>
+    <string name="volume_unreadable">Android can\'t read this drive. Format it as exFAT or FAT32 (NTFS is not supported on most phones).</string>
 </resources>

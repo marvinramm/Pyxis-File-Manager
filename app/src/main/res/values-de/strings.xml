@@ -362,4 +362,7 @@
     <string name="share_clean">Entfernen und teilen</string>
     <string name="share_as_is">Unverändert teilen</string>
     <string name="removing_hidden_data">Versteckte Daten werden entfernt…</string>
+    <string name="read_only">schreibgeschützt</string>
+    <string name="volume_checking">Laufwerk wird geprüft…</string>
+    <string name="volume_unreadable">Android kann dieses Laufwerk nicht lesen. Formatiere es als exFAT oder FAT32 (NTFS unterstützen die meisten Handys nicht).</string>
 </resources>

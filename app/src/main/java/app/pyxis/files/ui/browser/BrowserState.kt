@@ -258,9 +258,12 @@ class BrowserState private constructor(initial: Location?, val category: Categor
         internal var volumePaths: List<String>? = null
 
         fun storageRootOf(path: String): String {
-            val vols = volumePaths ?: runCatching { MediaIndex.volumes(Graph.app).map { it.path } }.getOrDefault(emptyList())
-                .also { volumePaths = it }
-            return vols.filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length } ?: "/"
+            fun match(vols: List<String>) = vols.filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length }
+            volumePaths?.let { cached -> match(cached)?.let { return it } }
+            // Unknown root: a USB drive may have been plugged in since the list was cached.
+            val fresh = runCatching { MediaIndex.volumes(Graph.app).filter { it.readable }.map { it.path } }.getOrDefault(emptyList())
+            volumePaths = fresh
+            return match(fresh) ?: "/"
         }
     }
 }

@@ -4,6 +4,11 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
+### Added
+- **USB drives:** USB sticks, card readers and USB SSDs (OTG) now appear on the home screen with their size and open like any folder. They show up and disappear live when plugged in or removed; drives Android can't read (e.g. NTFS) are shown with a hint. On Android 8–10 removable drives are read-only for apps.
+
 ## [1.5.0] - 2026-12-14
 
 ### Added
@@ -89,7 +94,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.5.0...HEAD
+[Unreleased]: ../../compare/v1.6.0...HEAD
+[1.6.0]: ../../releases/tag/v1.6.0
 [1.5.0]: ../../releases/tag/v1.5.0
 [1.4.0]: ../../releases/tag/v1.4.0
 [1.3.1]: ../../releases/tag/v1.3.1

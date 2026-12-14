@@ -351,4 +351,7 @@
     <string name="share_clean">Verwijderen en delen</string>
     <string name="share_as_is">Ongewijzigd delen</string>
     <string name="removing_hidden_data">Verborgen gegevens worden verwijderd…</string>
+    <string name="read_only">alleen-lezen</string>
+    <string name="volume_checking">Schijf wordt gecontroleerd…</string>
+    <string name="volume_unreadable">Android kan deze schijf niet lezen. Formatteer hem als exFAT of FAT32 (de meeste telefoons ondersteunen geen NTFS).</string>
 </resources>

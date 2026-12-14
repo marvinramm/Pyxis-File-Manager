@@ -369,4 +369,7 @@
     <string name="share_clean">Usuń i udostępnij</string>
     <string name="share_as_is">Udostępnij bez zmian</string>
     <string name="removing_hidden_data">Usuwanie ukrytych danych…</string>
+    <string name="read_only">tylko do odczytu</string>
+    <string name="volume_checking">Sprawdzanie dysku…</string>
+    <string name="volume_unreadable">Android nie może odczytać tego dysku. Sformatuj go jako exFAT lub FAT32 (większość telefonów nie obsługuje NTFS).</string>
 </resources>

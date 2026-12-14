@@ -478,9 +478,13 @@ private fun subtitle(state: BrowserState): String? {
 }
 
 @Composable
-private fun volumeLabel(location: Location): String =
-    if (location.path == android.os.Environment.getExternalStorageDirectory().absolutePath) stringResource(R.string.internal_storage)
-    else location.name
+private fun volumeLabel(location: Location): String {
+    if (location.path == android.os.Environment.getExternalStorageDirectory().absolutePath) return stringResource(R.string.internal_storage)
+    val context = LocalContext.current
+    // USB drives and SD cards are mounted as /storage/1234-ABCD: show "USB drive" instead.
+    val name = remember(location.path) { if (location.isSmb) null else app.pyxis.files.media.MediaIndex.volumeName(context, location.path) }
+    return name ?: location.name
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

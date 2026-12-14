@@ -360,4 +360,7 @@
     <string name="share_clean">Supprimer et partager</string>
     <string name="share_as_is">Partager tel quel</string>
     <string name="removing_hidden_data">Suppression des données cachées…</string>
+    <string name="read_only">lecture seule</string>
+    <string name="volume_checking">Vérification du lecteur…</string>
+    <string name="volume_unreadable">Android ne peut pas lire ce lecteur. Formatez-le en exFAT ou FAT32 (la plupart des téléphones ne prennent pas en charge le NTFS).</string>
 </resources>
