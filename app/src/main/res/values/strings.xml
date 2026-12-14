@@ -306,10 +306,10 @@
     <string name="signal_weak">weak</string>
     <string name="signal_poor">very weak</string>
     <string name="link_signal">Signal: %1$s (%2$d dBm)</string>
-    <string name="link_tip_24ghz">2.4 GHz is slow and often crowded. Connect to the router's 5 or 6 GHz network for faster transfers.</string>
+    <string name="link_tip_24ghz">2.4 GHz is slow and often crowded. Connect to the router\'s 5 or 6 GHz network for faster transfers.</string>
     <string name="link_tip_signal">Weak signal: move closer to the router for faster transfers.</string>
     <string name="link_ethernet_speed">%1$s · realistic up to about %2$s</string>
-    <string name="link_speed_unknown">Android doesn't report the line speed of this adapter.</string>
+    <string name="link_speed_unknown">Android doesn\'t report the line speed of this adapter.</string>
     <string name="link_tip_100mbit">This link is limited to 100 Mbit/s (about 11 MB/s). Check the cable (Cat 5e or better) and the adapter.</string>
     <string name="link_cellular">Mobile data</string>
     <string name="link_none">No network</string>
