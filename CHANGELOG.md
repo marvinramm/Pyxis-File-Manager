@@ -4,6 +4,8 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-14
+
 ### Added
 - **Remove hidden data:** select photos or videos → ⋮ → "Remove hidden data" and choose what goes: location (GPS), camera & device, owner/author/serial numbers, date & time. Works for JPEG, PNG, WebP, MP4, MOV and 3GP on the device; the pictures and videos themselves are not re-encoded. Galleries are updated afterwards.
 - **Remove location** button in Info when a photo or video has a GPS position.
@@ -87,7 +89,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.4.0...HEAD
+[Unreleased]: ../../compare/v1.5.0...HEAD
+[1.5.0]: ../../releases/tag/v1.5.0
 [1.4.0]: ../../releases/tag/v1.4.0
 [1.3.1]: ../../releases/tag/v1.3.1
 [1.3.0]: ../../releases/tag/v1.3.0
