@@ -55,7 +55,6 @@ import app.pyxis.files.Graph
 import app.pyxis.files.R
 import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.Format
-import app.pyxis.files.ui.FileActions
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.components.Thumbnails
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +68,7 @@ fun ImageViewer(images: List<FileItem>, start: Int) {
     val nav = LocalNavigator.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val shareGuard = app.pyxis.files.ui.rememberShareGuard()
     val pager = rememberPagerState(start) { images.size }
     var chrome by remember { mutableStateOf(true) }
     BackHandler { nav.pop() }
@@ -96,7 +96,7 @@ fun ImageViewer(images: List<FileItem>, start: Int) {
                         val item = current ?: return@IconButton
                         scope.launch {
                             val file = if (item.location.isSmb) Graph.transfers.await(Graph.transfers.downloadForOpen(item)) else File(item.location.path)
-                            FileActions.share(context, listOf(file to item.mimeType))
+                            shareGuard.share(listOf(file to item.mimeType))
                         }
                     }) { Icon(Icons.Rounded.Share, stringResource(R.string.share), tint = Color.White) }
                 }
@@ -106,6 +106,7 @@ fun ImageViewer(images: List<FileItem>, start: Int) {
             Box(Modifier.fillMaxWidth().navigationBarsPadding())
         }
     }
+    app.pyxis.files.ui.ShareGuardDialog(shareGuard)
 }
 
 @Composable

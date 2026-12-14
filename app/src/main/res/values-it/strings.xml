@@ -342,4 +342,22 @@
     <string name="meta_lines">Righe</string>
     <string name="meta_words">Parole</string>
     <string name="meta_encoding">Codifica</string>
+    <string name="job_clean">Rimozione dati nascosti</string>
+    <string name="strip_summary">%1$d puliti · %2$d invariati</string>
+    <string name="meta_group_location">Posizione (GPS)</string>
+    <string name="meta_group_device">Fotocamera e dispositivo</string>
+    <string name="meta_group_personal">Proprietario, autore e numeri di serie</string>
+    <string name="meta_group_date">Data e ora</string>
+    <string name="strip_title">Rimuovi dati nascosti</string>
+    <string name="strip_text">Rimuove i dati selezionati da foto e video. Immagine e video restano invariati. I file vengono modificati e non si può annullare.</string>
+    <string name="strip_formats">Funziona con file JPEG, PNG, WebP, MP4, MOV e 3GP su questo dispositivo.</string>
+    <string name="strip_confirm">Rimuovi</string>
+    <string name="strip_location">Rimuovi posizione</string>
+    <string name="strip_location_started">Rimozione della posizione… vedi Trasferimenti.</string>
+    <string name="share_check_title">Dati nascosti trovati</string>
+    <string name="share_check_text">%1$d file su %2$d contengono dati che rivelano più dell\'immagine:</string>
+    <string name="share_check_hint">Rimuoverli prima di condividere? Pyxis condivide copie pulite; gli originali restano invariati.</string>
+    <string name="share_clean">Rimuovi e condividi</string>
+    <string name="share_as_is">Condividi così</string>
+    <string name="removing_hidden_data">Rimozione dei dati nascosti…</string>
 </resources>

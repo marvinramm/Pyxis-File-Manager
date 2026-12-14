@@ -342,4 +342,22 @@
     <string name="meta_lines">Lignes</string>
     <string name="meta_words">Mots</string>
     <string name="meta_encoding">Encodage</string>
+    <string name="job_clean">Suppression des données cachées</string>
+    <string name="strip_summary">%1$d nettoyés · %2$d inchangés</string>
+    <string name="meta_group_location">Position (GPS)</string>
+    <string name="meta_group_device">Appareil photo et appareil</string>
+    <string name="meta_group_personal">Propriétaire, auteur et numéros de série</string>
+    <string name="meta_group_date">Date et heure</string>
+    <string name="strip_title">Supprimer les données cachées</string>
+    <string name="strip_text">Supprime les données sélectionnées des photos et vidéos. L\'image et la vidéo restent identiques. Les fichiers sont modifiés et cela ne peut pas être annulé.</string>
+    <string name="strip_formats">Fonctionne pour les fichiers JPEG, PNG, WebP, MP4, MOV et 3GP sur cet appareil.</string>
+    <string name="strip_confirm">Supprimer</string>
+    <string name="strip_location">Supprimer la position</string>
+    <string name="strip_location_started">Suppression de la position… voir Transferts.</string>
+    <string name="share_check_title">Données cachées trouvées</string>
+    <string name="share_check_text">%1$d fichiers sur %2$d contiennent des données qui en révèlent plus que l\'image :</string>
+    <string name="share_check_hint">Les supprimer avant le partage ? Pyxis partage alors des copies nettoyées ; vos originaux restent inchangés.</string>
+    <string name="share_clean">Supprimer et partager</string>
+    <string name="share_as_is">Partager tel quel</string>
+    <string name="removing_hidden_data">Suppression des données cachées…</string>
 </resources>

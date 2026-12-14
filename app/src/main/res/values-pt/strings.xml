@@ -342,4 +342,22 @@
     <string name="meta_lines">Linhas</string>
     <string name="meta_words">Palavras</string>
     <string name="meta_encoding">Codificação</string>
+    <string name="job_clean">A remover dados ocultos</string>
+    <string name="strip_summary">%1$d limpos · %2$d sem alterações</string>
+    <string name="meta_group_location">Localização (GPS)</string>
+    <string name="meta_group_device">Câmara e dispositivo</string>
+    <string name="meta_group_personal">Proprietário, autor e números de série</string>
+    <string name="meta_group_date">Data e hora</string>
+    <string name="strip_title">Remover dados ocultos</string>
+    <string name="strip_text">Remove os dados selecionados das fotos e vídeos. A imagem e o vídeo ficam iguais. Os ficheiros são alterados e não é possível anular.</string>
+    <string name="strip_formats">Funciona com ficheiros JPEG, PNG, WebP, MP4, MOV e 3GP neste dispositivo.</string>
+    <string name="strip_confirm">Remover</string>
+    <string name="strip_location">Remover localização</string>
+    <string name="strip_location_started">A remover a localização… ver Transferências.</string>
+    <string name="share_check_title">Dados ocultos encontrados</string>
+    <string name="share_check_text">%1$d de %2$d ficheiros contêm dados que revelam mais do que a imagem:</string>
+    <string name="share_check_hint">Removê-los antes de partilhar? O Pyxis partilha cópias limpas; os teus originais ficam inalterados.</string>
+    <string name="share_clean">Remover e partilhar</string>
+    <string name="share_as_is">Partilhar assim</string>
+    <string name="removing_hidden_data">A remover dados ocultos…</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapVert
@@ -106,6 +107,7 @@ private fun JobKind.icon(): ImageVector = when (this) {
     JobKind.COMPRESS -> Icons.Rounded.Archive
     JobKind.EXTRACT -> Icons.Rounded.Unarchive
     JobKind.OPEN -> Icons.Rounded.Download
+    JobKind.CLEAN -> Icons.Rounded.LocationOff
 }
 
 @Composable
@@ -120,6 +122,7 @@ fun JobCard(job: TransferJob) {
             JobKind.COMPRESS -> R.string.job_compress
             JobKind.EXTRACT -> R.string.job_extract
             JobKind.OPEN -> R.string.job_open
+            JobKind.CLEAN -> R.string.job_clean
         }
     )
     Card(
@@ -149,7 +152,7 @@ fun JobCard(job: TransferJob) {
                         style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH) verb else "$verb → ${job.targetLabel}",
+                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH || job.kind == JobKind.CLEAN) verb else "$verb → ${job.targetLabel}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -188,7 +191,7 @@ fun JobCard(job: TransferJob) {
                 JobState.DONE -> {
                     val secs = p.activeSeconds
                     Status(
-                        if (p.bytesTotal > 0) stringResource(R.string.done_summary, Format.size(p.bytesTotal), Format.duration(secs.toLong()), Format.speed(p.bytesTotal / secs))
+                        p.note ?: if (p.bytesTotal > 0) stringResource(R.string.done_summary, Format.size(p.bytesTotal), Format.duration(secs.toLong()), Format.speed(p.bytesTotal / secs))
                         else stringResource(R.string.done)
                     )
                 }

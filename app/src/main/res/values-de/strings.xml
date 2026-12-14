@@ -344,4 +344,22 @@
     <string name="meta_lines">Zeilen</string>
     <string name="meta_words">Wörter</string>
     <string name="meta_encoding">Kodierung</string>
+    <string name="job_clean">Versteckte Daten entfernen</string>
+    <string name="strip_summary">%1$d bereinigt · %2$d unverändert</string>
+    <string name="meta_group_location">Standort (GPS)</string>
+    <string name="meta_group_device">Kamera &amp; Gerät</string>
+    <string name="meta_group_personal">Besitzer, Autor &amp; Seriennummern</string>
+    <string name="meta_group_date">Datum &amp; Uhrzeit</string>
+    <string name="strip_title">Versteckte Daten entfernen</string>
+    <string name="strip_text">Entfernt die ausgewählten Daten aus den Fotos und Videos. Bild und Video selbst bleiben unverändert. Die Dateien werden dabei geändert, das lässt sich nicht rückgängig machen.</string>
+    <string name="strip_formats">Funktioniert für JPEG, PNG, WebP, MP4, MOV und 3GP auf diesem Gerät.</string>
+    <string name="strip_confirm">Entfernen</string>
+    <string name="strip_location">Standort entfernen</string>
+    <string name="strip_location_started">Standort wird entfernt… siehe Übertragungen.</string>
+    <string name="share_check_title">Versteckte Daten gefunden</string>
+    <string name="share_check_text">%1$d von %2$d Dateien enthalten Daten, die mehr verraten als das Bild:</string>
+    <string name="share_check_hint">Vor dem Teilen entfernen? Pyxis teilt dann bereinigte Kopien, deine Originale bleiben unverändert.</string>
+    <string name="share_clean">Entfernen und teilen</string>
+    <string name="share_as_is">Unverändert teilen</string>
+    <string name="removing_hidden_data">Versteckte Daten werden entfernt…</string>
 </resources>

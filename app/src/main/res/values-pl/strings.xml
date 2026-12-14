@@ -351,4 +351,22 @@
     <string name="meta_lines">Wiersze</string>
     <string name="meta_words">Słowa</string>
     <string name="meta_encoding">Kodowanie</string>
+    <string name="job_clean">Usuwanie ukrytych danych</string>
+    <string name="strip_summary">Wyczyszczono: %1$d · bez zmian: %2$d</string>
+    <string name="meta_group_location">Lokalizacja (GPS)</string>
+    <string name="meta_group_device">Aparat i urządzenie</string>
+    <string name="meta_group_personal">Właściciel, autor i numery seryjne</string>
+    <string name="meta_group_date">Data i godzina</string>
+    <string name="strip_title">Usuń ukryte dane</string>
+    <string name="strip_text">Usuwa wybrane dane ze zdjęć i filmów. Sam obraz i film pozostają bez zmian. Pliki zostaną zmienione i nie można tego cofnąć.</string>
+    <string name="strip_formats">Działa dla plików JPEG, PNG, WebP, MP4, MOV i 3GP na tym urządzeniu.</string>
+    <string name="strip_confirm">Usuń</string>
+    <string name="strip_location">Usuń lokalizację</string>
+    <string name="strip_location_started">Usuwanie lokalizacji… zobacz Transfery.</string>
+    <string name="share_check_title">Znaleziono ukryte dane</string>
+    <string name="share_check_text">%1$d z %2$d plików zawiera dane, które zdradzają więcej niż obraz:</string>
+    <string name="share_check_hint">Usunąć je przed udostępnieniem? Pyxis udostępni wtedy oczyszczone kopie; oryginały pozostaną bez zmian.</string>
+    <string name="share_clean">Usuń i udostępnij</string>
+    <string name="share_as_is">Udostępnij bez zmian</string>
+    <string name="removing_hidden_data">Usuwanie ukrytych danych…</string>
 </resources>

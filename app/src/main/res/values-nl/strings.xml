@@ -333,4 +333,22 @@
     <string name="meta_lines">Regels</string>
     <string name="meta_words">Woorden</string>
     <string name="meta_encoding">Codering</string>
+    <string name="job_clean">Verborgen gegevens verwijderen</string>
+    <string name="strip_summary">%1$d opgeschoond · %2$d ongewijzigd</string>
+    <string name="meta_group_location">Locatie (GPS)</string>
+    <string name="meta_group_device">Camera &amp; apparaat</string>
+    <string name="meta_group_personal">Eigenaar, auteur &amp; serienummers</string>
+    <string name="meta_group_date">Datum &amp; tijd</string>
+    <string name="strip_title">Verborgen gegevens verwijderen</string>
+    <string name="strip_text">Verwijdert de gekozen gegevens uit de foto\'s en video\'s. Het beeld zelf blijft hetzelfde. De bestanden worden aangepast en dit kan niet ongedaan worden gemaakt.</string>
+    <string name="strip_formats">Werkt voor JPEG-, PNG-, WebP-, MP4-, MOV- en 3GP-bestanden op dit apparaat.</string>
+    <string name="strip_confirm">Verwijderen</string>
+    <string name="strip_location">Locatie verwijderen</string>
+    <string name="strip_location_started">Locatie wordt verwijderd… zie Overdrachten.</string>
+    <string name="share_check_title">Verborgen gegevens gevonden</string>
+    <string name="share_check_text">%1$d van %2$d bestanden bevatten gegevens die meer verraden dan het beeld:</string>
+    <string name="share_check_hint">Verwijderen voor het delen? Pyxis deelt dan opgeschoonde kopieën; je originelen blijven ongewijzigd.</string>
+    <string name="share_clean">Verwijderen en delen</string>
+    <string name="share_as_is">Ongewijzigd delen</string>
+    <string name="removing_hidden_data">Verborgen gegevens worden verwijderd…</string>
 </resources>

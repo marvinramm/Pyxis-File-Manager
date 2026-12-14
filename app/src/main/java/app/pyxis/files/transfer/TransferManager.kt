@@ -40,7 +40,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
-enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN }
+enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN, CLEAN }
 enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 enum class ConflictPolicy { REPLACE, SKIP, KEEP_BOTH }
 
@@ -59,6 +59,8 @@ data class JobProgress(
     val paused: Boolean = false,
     /** Time spent paused, left out of the average speed. */
     val pausedMillis: Long = 0,
+    /** Result line shown when the job is done, e.g. how many files were cleaned. */
+    val note: String? = null,
 ) {
     val fraction: Float
         get() = when {
@@ -201,6 +203,7 @@ class TransferManager(private val context: Context) {
         val ok = p.state == JobState.DONE
         val secs = p.activeSeconds
         val text = if (!ok) p.error ?: context.getString(app.pyxis.files.R.string.failed)
+        else if (p.note != null) p.note
         else if (p.bytesTotal > 0) context.getString(
             app.pyxis.files.R.string.done_summary, app.pyxis.files.core.Format.size(p.bytesTotal),
             app.pyxis.files.core.Format.duration(secs.toLong()), app.pyxis.files.core.Format.speed(p.bytesTotal / secs),
@@ -507,6 +510,31 @@ class TransferManager(private val context: Context) {
 
     fun willTrash(items: List<FileItem>, permanent: Boolean = false): Boolean =
         !permanent && Graph.settings.value.useTrash && items.none { it.location.isSmb || Trash.isInTrash(it.location.path) }
+
+    // ---------------------------------------------------------------- hidden data
+
+    /** Removes the chosen kinds of hidden data (location, device, ...) from local photos and videos in place. */
+    fun stripMetadata(items: List<FileItem>, groups: Set<app.pyxis.files.media.MetaGroup>): TransferJob =
+        enqueue(JobKind.CLEAN, items, null, "") { job ->
+            val files = items.filter { !it.isDirectory && !it.location.isSmb && app.pyxis.files.media.MetadataCleaner.supports(it.name) }
+            job._progress.update { it.copy(filesTotal = items.size) }
+            var cleaned = 0
+            val changed = mutableListOf<String>()
+            files.forEachIndexed { i, item ->
+                job.awaitResumed()
+                coroutineContext.ensureActive()
+                job._progress.update { it.copy(current = item.name) }
+                if (app.pyxis.files.media.MetadataCleaner.clean(File(item.location.path), groups).isNotEmpty()) {
+                    cleaned++
+                    changed += item.location.path
+                }
+                job._progress.update { it.copy(filesDone = i + 1) }
+            }
+            // Galleries cache the location from the media database: rescan so it's gone there too.
+            if (changed.isNotEmpty()) MediaScannerConnection.scanFile(context, changed.toTypedArray(), null, null)
+            val note = context.getString(app.pyxis.files.R.string.strip_summary, cleaned, items.size - cleaned)
+            job._progress.update { it.copy(filesDone = items.size, current = "", note = note) }
+        }
 
     // ---------------------------------------------------------------- zip
 

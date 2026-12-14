@@ -4,6 +4,11 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+### Added
+- **Remove hidden data:** select photos or videos → ⋮ → "Remove hidden data" and choose what goes: location (GPS), camera & device, owner/author/serial numbers, date & time. Works for JPEG, PNG, WebP, MP4, MOV and 3GP on the device; the pictures and videos themselves are not re-encoded. Galleries are updated afterwards.
+- **Remove location** button in Info when a photo or video has a GPS position.
+- **Privacy check when sharing:** if files contain a location or personal data, Pyxis asks before sharing and can share cleaned copies instead. The originals stay unchanged.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added

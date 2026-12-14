@@ -356,4 +356,22 @@
     <string name="meta_lines">Lines</string>
     <string name="meta_words">Words</string>
     <string name="meta_encoding">Encoding</string>
+    <string name="job_clean">Removing hidden data</string>
+    <string name="strip_summary">%1$d cleaned · %2$d unchanged</string>
+    <string name="meta_group_location">Location (GPS)</string>
+    <string name="meta_group_device">Camera &amp; device</string>
+    <string name="meta_group_personal">Owner, author &amp; serial numbers</string>
+    <string name="meta_group_date">Date &amp; time</string>
+    <string name="strip_title">Remove hidden data</string>
+    <string name="strip_text">Removes the selected data from the photos and videos. The pictures and videos themselves stay as they are. This changes the files and can\'t be undone.</string>
+    <string name="strip_formats">Works for JPEG, PNG, WebP, MP4, MOV and 3GP files on this device.</string>
+    <string name="strip_confirm">Remove</string>
+    <string name="strip_location">Remove location</string>
+    <string name="strip_location_started">Removing location… see Transfers.</string>
+    <string name="share_check_title">Hidden data found</string>
+    <string name="share_check_text">%1$d of %2$d files contain data that reveals more than the picture:</string>
+    <string name="share_check_hint">Remove it before sharing? Pyxis then shares cleaned copies; your originals stay unchanged.</string>
+    <string name="share_clean">Remove and share</string>
+    <string name="share_as_is">Share as is</string>
+    <string name="removing_hidden_data">Removing hidden data…</string>
 </resources>

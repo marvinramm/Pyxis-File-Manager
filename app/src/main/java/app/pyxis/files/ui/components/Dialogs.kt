@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
@@ -46,6 +48,8 @@ import app.pyxis.files.R
 import app.pyxis.files.core.FileItem
 import app.pyxis.files.media.Detail
 import app.pyxis.files.media.FileDetails
+import app.pyxis.files.media.MetaGroup
+import app.pyxis.files.media.MetadataCleaner
 import app.pyxis.files.core.Format
 import app.pyxis.files.transfer.ConflictPolicy
 import kotlinx.coroutines.Dispatchers
@@ -249,6 +253,47 @@ private fun Details(item: FileItem) {
     val d = details
     if (d == null) Prop(stringResource(R.string.meta_details), stringResource(R.string.reading_details))
     else d.forEach { Prop(stringResource(it.label), it.value) }
+    // One tap to drop the GPS position of a local photo or video.
+    var removing by remember(item) { mutableStateOf(false) }
+    if (d != null && d.any { it.label == R.string.meta_gps } && !item.location.isSmb && MetadataCleaner.supports(item.name)) {
+        if (removing) Text(stringResource(R.string.strip_location_started), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else TextButton(onClick = {
+            removing = true
+            Graph.transfers.stripMetadata(listOf(item), setOf(MetaGroup.LOCATION))
+        }) { Text(stringResource(R.string.strip_location)) }
+    }
+}
+
+/** Which kinds of hidden data to remove from the selected photos and videos (originals are changed). */
+@Composable
+fun StripDialog(onDismiss: () -> Unit, onConfirm: (Set<MetaGroup>) -> Unit) {
+    var chosen by remember { mutableStateOf(setOf(MetaGroup.LOCATION, MetaGroup.PERSONAL, MetaGroup.DEVICE)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.strip_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.strip_text))
+                Spacer(Modifier.height(8.dp))
+                MetaGroup.entries.forEach { group ->
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(group in chosen, role = Role.Checkbox) {
+                            chosen = if (it) chosen + group else chosen - group
+                        }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = group in chosen, onCheckedChange = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(app.pyxis.files.ui.metaGroupLabel(group))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.strip_formats), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(chosen) }, enabled = chosen.isNotEmpty()) { Text(stringResource(R.string.strip_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** MD5 / SHA-1 / SHA-256 on demand, e.g. to verify downloads or backups. */

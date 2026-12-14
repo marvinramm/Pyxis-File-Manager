@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -145,6 +146,7 @@ private sealed interface BrowserDialog {
     data class Compress(val items: List<FileItem>) : BrowserDialog
     data class Conflict(val count: Int, val items: List<FileItem>, val move: Boolean) : BrowserDialog
     data class Properties(val items: List<FileItem>) : BrowserDialog
+    data class Strip(val items: List<FileItem>) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -157,6 +159,7 @@ fun BrowserScreen(state: BrowserState) {
     val clipboard = Graph.clipboard
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<BrowserDialog?>(null) }
+    val shareGuard = app.pyxis.files.ui.rememberShareGuard()
     val visible = state.visibleItems(settings.showHidden, settings.sort)
     val location = state.location
 
@@ -204,7 +207,7 @@ fun BrowserScreen(state: BrowserState) {
                 if (item.location.isSmb) Graph.transfers.await(Graph.transfers.downloadForOpen(item)) to item.mimeType
                 else java.io.File(item.location.path) to item.mimeType
             }
-            FileActions.share(context, files)
+            shareGuard.share(files)
         }
     }
 
@@ -306,6 +309,7 @@ fun BrowserScreen(state: BrowserState) {
                         state.selection.clear()
                     },
                     onProperties = { dialog = BrowserDialog.Properties(state.selection.toList()) },
+                    onStrip = { dialog = BrowserDialog.Strip(state.selection.toList()) },
                     onOpenWith = {
                         val item = state.selection.single()
                         state.selection.clear()
@@ -450,7 +454,13 @@ fun BrowserScreen(state: BrowserState) {
             clipboard.clear()
         }
         is BrowserDialog.Properties -> PropertiesDialog(d.items) { dialog = null }
+        is BrowserDialog.Strip -> app.pyxis.files.ui.components.StripDialog(onDismiss = { dialog = null }) { groups ->
+            dialog = null
+            state.selection.clear()
+            Graph.transfers.stripMetadata(d.items, groups)
+        }
     }
+    app.pyxis.files.ui.ShareGuardDialog(shareGuard)
 }
 
 @Composable
@@ -627,7 +637,7 @@ private fun SelectionBar(
     onCopy: () -> Unit, onCut: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit,
     onRename: () -> Unit, onCompress: () -> Unit, onExtract: () -> Unit, onProperties: () -> Unit,
     onOpenWith: () -> Unit, onShowInFolder: () -> Unit, onBookmark: () -> Unit,
-    onDeletePermanent: () -> Unit, onCopyPath: () -> Unit,
+    onDeletePermanent: () -> Unit, onCopyPath: () -> Unit, onStrip: () -> Unit,
 ) {
     val single = state.selection.singleOrNull()
     val anyShare = state.selection.any { it.isShare }
@@ -668,6 +678,11 @@ private fun SelectionBar(
                 if (!anyShare && Graph.transfers.willTrash(state.selection.toList())) DropdownMenuItem(
                     text = { Text(stringResource(R.string.delete_permanently)) }, leadingIcon = { Icon(Icons.Rounded.DeleteForever, null) },
                     onClick = { more = false; onDeletePermanent() },
+                )
+                if (local && state.selection.any { !it.isDirectory && app.pyxis.files.media.MetadataCleaner.supports(it.name) }) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.strip_title)) },
+                    leadingIcon = { Icon(Icons.Rounded.LocationOff, null) },
+                    onClick = { more = false; onStrip() },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.copy_path)) }, leadingIcon = { Icon(Icons.Rounded.Link, null) },
