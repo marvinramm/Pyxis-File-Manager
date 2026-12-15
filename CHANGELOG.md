@@ -108,7 +108,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.7.0...HEAD
+[Unreleased]: ../../compare/v1.7.1...HEAD
+[1.7.1]: ../../releases/tag/v1.7.1
 [1.7.0]: ../../releases/tag/v1.7.0
 [1.6.0]: ../../releases/tag/v1.6.0
 [1.5.0]: ../../releases/tag/v1.5.0
