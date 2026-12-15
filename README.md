@@ -187,7 +187,7 @@ The app icon is an adaptive icon and supports **themed icons** on Android 13+.
 
 ## Permissions & privacy
 
-Pyxis has **no analytics, no ads and no tracking**. It only connects to the servers you add yourself.
+Pyxis has **no analytics, no ads and no tracking**. It connects to the servers you add yourself, and to GitHub to look for a new version: at app start, at most every 6 hours. This update check can be turned off in the settings. GitHub sees your IP address, as with any web request; Pyxis sends no data about you.
 
 | Permission | Why |
 |---|---|

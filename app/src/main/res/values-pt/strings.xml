@@ -400,4 +400,5 @@
     <string name="update_checksum_failed">A transferência está danificada (a soma de verificação não corresponde). Tenta novamente.</string>
     <string name="update_wrong_app">O ficheiro transferido não é uma atualização do Pyxis.</string>
     <string name="update_wrong_signature">A atualização não está assinada com a chave do Pyxis e não foi instalada.</string>
+    <string name="open_source_licenses">Licenças de código aberto</string>
 </resources>

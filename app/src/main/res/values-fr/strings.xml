@@ -400,4 +400,5 @@
     <string name="update_checksum_failed">Le téléchargement est endommagé (la somme de contrôle ne correspond pas). Veuillez réessayer.</string>
     <string name="update_wrong_app">Le fichier téléchargé n\'est pas une mise à jour de Pyxis.</string>
     <string name="update_wrong_signature">La mise à jour n\'est pas signée avec la clé de Pyxis et n\'a pas été installée.</string>
+    <string name="open_source_licenses">Licences open source</string>
 </resources>

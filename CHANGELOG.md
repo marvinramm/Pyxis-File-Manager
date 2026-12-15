@@ -4,6 +4,9 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+### Added
+- **Open-source licenses:** Settings → About shows the licenses of all libraries in the app. They are included in the APK, so this works offline.
+
 ## [1.7.0] - 2026-12-14
 
 ### Added

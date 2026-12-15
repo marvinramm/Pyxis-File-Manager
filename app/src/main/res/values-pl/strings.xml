@@ -409,4 +409,5 @@
     <string name="update_checksum_failed">Pobrany plik jest uszkodzony (suma kontrolna się nie zgadza). Spróbuj ponownie.</string>
     <string name="update_wrong_app">Pobrany plik nie jest aktualizacją Pyxis.</string>
     <string name="update_wrong_signature">Aktualizacja nie jest podpisana kluczem Pyxis i nie została zainstalowana.</string>
+    <string name="open_source_licenses">Licencje open source</string>
 </resources>

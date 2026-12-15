@@ -71,6 +71,7 @@ import app.pyxis.files.settings.Density
 import app.pyxis.files.settings.Shape
 import app.pyxis.files.settings.ThemeMode
 import app.pyxis.files.settings.ViewMode
+import app.pyxis.files.showThirdPartyNotices
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.servers.SwitchRow
 import app.pyxis.files.ui.theme.AccentPresets
@@ -238,6 +239,12 @@ fun SettingsScreen() {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/marvinramm/Pyxis-File-Manager")))
                             }
                         },
+                    )
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.open_source_licenses)) },
+                        leadingContent = { Icon(Icons.Rounded.Info, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { showThirdPartyNotices(context) },
                     )
                 }
             }

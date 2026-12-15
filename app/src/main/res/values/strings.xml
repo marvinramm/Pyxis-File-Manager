@@ -414,4 +414,5 @@
     <string name="update_checksum_failed">The download is damaged (checksum does not match). Please try again.</string>
     <string name="update_wrong_app">The downloaded file is not a Pyxis update.</string>
     <string name="update_wrong_signature">The update is not signed with the Pyxis key and was not installed.</string>
+    <string name="open_source_licenses">Open-source licenses</string>
 </resources>

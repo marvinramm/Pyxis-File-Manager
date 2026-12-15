@@ -400,4 +400,5 @@
     <string name="update_checksum_failed">La descarga está dañada (la suma de verificación no coincide). Inténtalo de nuevo.</string>
     <string name="update_wrong_app">El archivo descargado no es una actualización de Pyxis.</string>
     <string name="update_wrong_signature">La actualización no está firmada con la clave de Pyxis y no se instaló.</string>
+    <string name="open_source_licenses">Licencias de código abierto</string>
 </resources>

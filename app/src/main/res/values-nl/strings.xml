@@ -391,4 +391,5 @@
     <string name="update_checksum_failed">De download is beschadigd (controlesom klopt niet). Probeer het opnieuw.</string>
     <string name="update_wrong_app">Het gedownloade bestand is geen Pyxis-update.</string>
     <string name="update_wrong_signature">De update is niet ondertekend met de Pyxis-sleutel en is niet geïnstalleerd.</string>
+    <string name="open_source_licenses">Opensourcelicenties</string>
 </resources>
