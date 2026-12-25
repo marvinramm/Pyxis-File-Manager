@@ -4,6 +4,12 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-25
+
+### Fixed
+- **Photos shown sideways or upside down:** the image viewer and the thumbnails on network shares now use the orientation stored in the photo (EXIF), just like the camera app and Windows do. This includes mirrored photos. The files themselves are not changed.
+- **Crash with very large photos:** opening a photo with about 50 megapixels, or the one next to it, no longer closes the app.
+
 ## [1.7.1] - 2026-12-15
 
 ### Added
@@ -108,7 +114,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.7.1...HEAD
+[Unreleased]: ../../compare/v1.7.2...HEAD
+[1.7.2]: ../../releases/tag/v1.7.2
 [1.7.1]: ../../releases/tag/v1.7.1
 [1.7.0]: ../../releases/tag/v1.7.0
 [1.6.0]: ../../releases/tag/v1.6.0

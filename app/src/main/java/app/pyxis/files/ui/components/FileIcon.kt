@@ -3,6 +3,7 @@ package app.pyxis.files.ui.components
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.os.Build
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.exifinterface.media.ExifInterface
 import app.pyxis.files.Graph
 import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.FileType
@@ -139,6 +141,9 @@ private fun produceThumbnail(item: FileItem, enabled: Boolean): androidx.compose
 object Thumbnails {
     private const val PX = 192
 
+    /** Android refuses to draw bitmaps over 100 MB (4 bytes per pixel) and crashes the app, e.g. with 50 MP photos. */
+    private const val MAX_PIXELS = 25_000_000L
+
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 16).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -178,19 +183,31 @@ object Thumbnails {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val opts = BitmapFactory.Options().apply { inSampleSize = sample(bounds.outWidth, bounds.outHeight, target) }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { upright(it) { ExifInterface(bytes.inputStream()) } }
     }
 
     fun decodeFile(path: String, target: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         val opts = BitmapFactory.Options().apply { inSampleSize = sample(bounds.outWidth, bounds.outHeight, target) }
-        return BitmapFactory.decodeFile(path, opts)
+        return BitmapFactory.decodeFile(path, opts)?.let { upright(it) { ExifInterface(path) } }
+    }
+
+    /** Applies the EXIF orientation, which [BitmapFactory] ignores: cameras store photos unrotated and only note how to turn them. */
+    private fun upright(bitmap: Bitmap, readExif: () -> ExifInterface): Bitmap {
+        val exif = runCatching(readExif).getOrNull() ?: return bitmap
+        if (!exif.isFlipped && exif.rotationDegrees == 0) return bitmap
+        val matrix = Matrix().apply {
+            if (exif.isFlipped) postScale(-1f, 1f)
+            postRotate(exif.rotationDegrees.toFloat())
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also { if (it !== bitmap) bitmap.recycle() }
     }
 
     private fun sample(w: Int, h: Int, target: Int): Int {
         var s = 1
         while (w / (s * 2) >= target && h / (s * 2) >= target) s *= 2
+        while ((w / s).toLong() * (h / s) > MAX_PIXELS) s *= 2
         return s
     }
 

@@ -12,8 +12,8 @@ android {
         applicationId = "app.pyxis.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.7.1"
+        versionCode = 13
+        versionName = "1.7.2"
 
         // Only the languages Pyxis is translated into (also strips library translations).
         resourceConfigurations += listOf("en", "de", "fr", "es", "it", "nl", "pt", "pl")
@@ -111,7 +111,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
 
     implementation("androidx.core:core-ktx:1.15.0")
-    // Writes EXIF (JPEG, PNG, WebP) to remove location and device data
+    // EXIF: photo orientation, and removing location and device data (JPEG, PNG, WebP)
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
