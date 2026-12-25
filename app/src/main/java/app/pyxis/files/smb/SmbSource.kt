@@ -7,6 +7,7 @@ import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.FileOperationException
 import app.pyxis.files.core.FileSource
 import app.pyxis.files.core.Location
+import app.pyxis.files.core.RandomReader
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msdtyp.FileTime
 import com.hierynomus.mserref.NtStatus
@@ -201,14 +202,42 @@ class SmbSource(private val pool: SmbPool, private val serverId: String) : FileS
         }
     }
 
-    override fun openReader(path: String, chunkSize: Int, depth: Int): ChunkReader = SmbReader(openFileForRead(path), chunkSize, depth)
+    override suspend fun replace(from: String, to: String) = withContext(Dispatchers.IO) {
+        val a = split(from)
+        val b = split(to)
+        if (!a.share.equals(b.share, ignoreCase = true)) throw FileOperationException("Not on the same share")
+        smb { renameEntry(a, b.inner, replace = true) }
+    }
 
-    override fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int): ChunkWriter {
+    /** Reconnects and carries on when the connection drops between two reads (e.g. a paused film). */
+    override fun openRandom(path: String): RandomReader = object : RandomReader {
+        private var file = openFileForRead(path)
+        override val size: Long = file.getFileInformation(FileStandardInformation::class.java).endOfFile
+
+        override fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+            if (position >= size) return -1
+            return try {
+                file.read(buffer, position, offset, length)
+            } catch (e: Exception) {
+                file.closeSilently()
+                pool.invalidate(serverId)
+                file = openFileForRead(path)
+                file.read(buffer, position, offset, length)
+            }
+        }
+
+        override fun close() = file.closeSilently()
+    }
+
+    override fun openReader(path: String, chunkSize: Int, depth: Int, start: Long): ChunkReader = SmbReader(openFileForRead(path), chunkSize, depth, start)
+
+    override fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int, resumeAt: Long): ChunkWriter {
         val t = split(path)
         val file = smb {
             share(t).openFile(
                 t.inner, EnumSet.of(AccessMask.GENERIC_READ, AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL,
-                SMB2CreateDisposition.FILE_OVERWRITE_IF, EnumSet.of(SMB2CreateOptions.FILE_SEQUENTIAL_ONLY, SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)
+                if (resumeAt > 0) SMB2CreateDisposition.FILE_OPEN_IF else SMB2CreateDisposition.FILE_OVERWRITE_IF,
+                EnumSet.of(SMB2CreateOptions.FILE_SEQUENTIAL_ONLY, SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)
             )
         }
         return SmbWriter(file, depth)
@@ -245,11 +274,11 @@ class SmbSource(private val pool: SmbPool, private val serverId: String) : FileS
  * Pipelined SMB reader: keeps [depth] READ requests in flight so the link never idles while
  * waiting for a round-trip. This is what makes downloads saturate Wi-Fi / Gigabit.
  */
-internal class SmbReader(private val file: File, chunkSize: Int, private val depth: Int) : ChunkReader {
+internal class SmbReader(private val file: File, chunkSize: Int, private val depth: Int, start: Long = 0) : ChunkReader {
     override val size: Long = file.getFileInformation(FileStandardInformation::class.java).endOfFile
     private val chunk = minOf(chunkSize, PyxisSmbAccess.readBufferSize(file.diskShare)).coerceAtLeast(64 * 1024)
     private val inFlight = ArrayDeque<Triple<Long, Int, Future<SMB2ReadResponse>>>()
-    private var next = 0L
+    private var next = start
 
     private fun fill() {
         while (inFlight.size < depth && next < size) {

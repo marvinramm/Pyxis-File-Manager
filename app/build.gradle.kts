@@ -12,11 +12,13 @@ android {
         applicationId = "app.pyxis.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.7.2"
+        versionCode = 14
+        versionName = "1.8.0"
 
         // Only the languages Pyxis is translated into (also strips library translations).
         resourceConfigurations += listOf("en", "de", "fr", "es", "it", "nl", "pt", "pl")
+        // 32-bit x86 phones no longer exist; leaving them out keeps the APK smaller.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -72,6 +74,8 @@ android {
         generateLocaleConfig = true
     }
     packaging {
+        // Compressed in the APK: a smaller download, unpacked once when installing.
+        jniLibs.useLegacyPackaging = true
         resources {
             excludes += listOf(
                 "META-INF/*.version", "META-INF/versions/**", "META-INF/LICENSE*", "META-INF/NOTICE*",
@@ -120,6 +124,15 @@ dependencies {
 
     // SMB 2/3 client
     implementation("com.hierynomus:smbj:0.15.0")
+
+    // Video and music player
+    val media3 = "1.8.0"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-session:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+
+    // ZIP, 7z, RAR and TAR (1.1.7 needs compileSdk 37)
+    implementation("me.zhanghai.android.libarchive:library:1.1.6")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

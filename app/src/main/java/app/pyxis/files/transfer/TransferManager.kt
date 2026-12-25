@@ -36,11 +36,10 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
-enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN, CLEAN, ERASE }
+enum class JobKind { COPY, MOVE, DELETE, TRASH, COMPRESS, EXTRACT, OPEN, CLEAN, ERASE, RENAME }
 enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 enum class ConflictPolicy { REPLACE, SKIP, KEEP_BOTH }
 
@@ -61,6 +60,8 @@ data class JobProgress(
     val pausedMillis: Long = 0,
     /** Result line shown when the job is done, e.g. how many files were cleaned. */
     val note: String? = null,
+    /** Bytes that were already there when the job continued, left out of the average speed. */
+    val bytesSkipped: Long = 0,
 ) {
     val fraction: Float
         get() = when {
@@ -71,6 +72,9 @@ data class JobProgress(
     val etaSeconds: Long
         get() = if (!paused && bytesPerSecond > 1 && bytesTotal > bytesDone) ((bytesTotal - bytesDone) / bytesPerSecond).toLong() else -1
     val isActive: Boolean get() = state == JobState.QUEUED || state == JobState.RUNNING
+
+    /** Bytes per second over the whole job. */
+    val averageSpeed: Double get() = (bytesTotal - bytesSkipped).coerceAtLeast(0) / activeSeconds
 
     /** Wall time the job actually ran, in seconds (pauses excluded). */
     val activeSeconds: Double get() = ((finishedAt - startedAt - pausedMillis) / 1000.0).coerceAtLeast(0.001)
@@ -88,6 +92,10 @@ class TransferJob(
     internal var job: Job? = null
     /** For [JobKind.OPEN]: the downloaded local file. */
     internal val result = CompletableDeferred<File>()
+
+    /** Set while a copy is unfinished; lets it carry on after an error or cancellation. */
+    @Volatile internal var plan: CopyPlan? = null
+    val canContinue: Boolean get() = plan != null && !progress.value.isActive
 
     val title: String get() = if (items.size == 1) items[0].name else "${items.size} items"
 
@@ -151,12 +159,19 @@ class TransferManager(private val context: Context) {
         /** Entries the system keeps on removable drives; deleting them fails or confuses Windows. */
         val SYSTEM_ENTRIES = setOf("System Volume Information", "\$RECYCLE.BIN", "LOST.DIR")
         const val MAX_WIPE_FILE = (4L shl 30) - (8L shl 20)
+
+        /** Files from this size on are copied through a partial file that can be continued. */
+        const val RESUME_MIN = 8L shl 20
+        const val RESUME_DAYS = 7
+        val RETRY_DELAYS = longArrayOf(2_000, 5_000, 10_000, 20_000)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ids = AtomicInteger(1)
     private val _jobs = MutableStateFlow<List<TransferJob>>(emptyList())
     val jobs: StateFlow<List<TransferJob>> = _jobs.asStateFlow()
+
+    private val resumeStore = ResumeStore(File(context.filesDir, "transfers"))
 
     /** Copy jobs share bandwidth; two at a time keeps both moving without thrashing. */
     private val lanes = Semaphore(2)
@@ -165,10 +180,17 @@ class TransferManager(private val context: Context) {
     /** Bumped whenever a job finished; carries the folder that changed so browsers can refresh. */
     val changes: StateFlow<Pair<Int, Location?>> = _events.asStateFlow()
 
+    init {
+        restoreInterrupted()
+    }
+
     val activeCount: Int get() = _jobs.value.count { it.progress.value.isActive }
 
-    private fun enqueue(kind: JobKind, items: List<FileItem>, target: Location?, label: String, body: suspend (TransferJob) -> Unit): TransferJob {
+    private fun enqueue(
+        kind: JobKind, items: List<FileItem>, target: Location?, label: String, plan: CopyPlan? = null, body: suspend (TransferJob) -> Unit,
+    ): TransferJob {
         val job = TransferJob(ids.getAndIncrement(), kind, items, target, label)
+        job.plan = plan
         _jobs.update { it + job }
         job.job = scope.launch {
             val laneBound = kind == JobKind.COPY || kind == JobKind.MOVE
@@ -195,7 +217,8 @@ class TransferManager(private val context: Context) {
             job.result.cancel()
         } catch (e: Throwable) {
             job._progress.update {
-                it.copy(state = JobState.FAILED, error = e.message ?: e.javaClass.simpleName, finishedAt = System.currentTimeMillis())
+                val reason = if (job.plan != null && isConnectionProblem(e)) context.getString(app.pyxis.files.R.string.connection_lost) else e.message ?: e.javaClass.simpleName
+                it.copy(state = JobState.FAILED, error = reason, finishedAt = System.currentTimeMillis())
             }
             job.result.completeExceptionally(e)
             notifyFinished(job)
@@ -212,7 +235,7 @@ class TransferManager(private val context: Context) {
         else if (p.note != null) p.note
         else if (p.bytesTotal > 0) context.getString(
             app.pyxis.files.R.string.done_summary, app.pyxis.files.core.Format.size(p.bytesTotal),
-            app.pyxis.files.core.Format.duration(secs.toLong()), app.pyxis.files.core.Format.speed(p.bytesTotal / secs),
+            app.pyxis.files.core.Format.duration(secs.toLong()), app.pyxis.files.core.Format.speed(p.averageSpeed),
         ) else context.getString(app.pyxis.files.R.string.done)
         val open = android.app.PendingIntent.getActivity(
             context, 2, Intent(context, app.pyxis.files.MainActivity::class.java)
@@ -255,7 +278,7 @@ class TransferManager(private val context: Context) {
 
     fun resumeAll() = _jobs.value.forEach { resume(it.id) }
 
-    fun clearFinished() = _jobs.update { list -> list.filter { it.progress.value.isActive } }
+    fun clearFinished() = _jobs.value.filter { !it.progress.value.isActive }.forEach { discard(it.id) }
 
     // ---------------------------------------------------------------- copy / move
 
@@ -263,8 +286,6 @@ class TransferManager(private val context: Context) {
         enqueue(if (move) JobKind.MOVE else JobKind.COPY, items, destination, destination.name.ifEmpty { "/" }) { job ->
             copyJob(job, items, destination, move, policy)
         }
-
-    private data class Planned(val src: FileItem, val dst: Location)
 
     private suspend fun copyJob(job: TransferJob, items: List<FileItem>, destination: Location, move: Boolean, policy: ConflictPolicy) {
         val dstSource = Graph.source(destination)
@@ -300,32 +321,52 @@ class TransferManager(private val context: Context) {
             plan(srcSource, item, target, files, dirs)
             if (move) toDeleteAfter += item
         }
+        val scan = movedByRename.filter { !it.location.isSmb }.map { it.location.path }
+        if (scan.isNotEmpty()) MediaScannerConnection.scanFile(context, scan.toTypedArray(), null, null)
 
-        val total = files.sumOf { it.src.size }
-        job._progress.update { it.copy(bytesTotal = total, filesTotal = files.size + movedByRename.size, filesDone = movedByRename.size) }
+        val plan = CopyPlan(
+            move = move, items = items, destination = destination, files = files.sortedByDescending { it.src.size }, dirs = dirs,
+            deleteAfter = toDeleteAfter, renamed = movedByRename.size,
+            chunk = settings.smbChunkKb.coerceIn(64, 8192) * 1024, depth = settings.smbPipeline.coerceIn(1, 16),
+        )
+        // The same copy was started again: the old unfinished one must not touch the shared partial files any more.
+        val targets = plan.files.map { it.dst }.toSet()
+        for (old in _jobs.value.filter { it.canContinue && it.plan!!.files.any { f -> f.dst in targets } }) {
+            _jobs.update { it - old }
+            old.plan?.let { resumeStore.delete(it.id) }
+        }
+        resumeStore.save(plan)
+        job.plan = plan
+        runPlan(job, plan)
+    }
 
-        dirs.forEach { dstSource.mkdir(it.path) }
-
-        val done = AtomicLong(0)
-        val filesDone = AtomicInteger(movedByRename.size)
-        val chunk = settings.smbChunkKb.coerceIn(64, 8192) * 1024
-        val depth = settings.smbPipeline.coerceIn(1, 16)
-        val workers = settings.parallelFiles.coerceIn(1, 8)
+    /** Copies everything in [plan] that is not done yet. */
+    private suspend fun runPlan(job: TransferJob, plan: CopyPlan) {
+        val dstSource = Graph.source(plan.destination)
+        val settings = Graph.settings.value
+        val done = AtomicLong(plan.done.sumOf { plan.files[it].src.size })
+        val filesDone = AtomicInteger(plan.renamed + plan.done.size)
+        job._progress.update {
+            it.copy(bytesTotal = plan.files.sumOf { f -> f.src.size }, bytesDone = done.get(), bytesSkipped = done.get(), filesTotal = plan.files.size + plan.renamed, filesDone = filesDone.get())
+        }
+        plan.dirs.forEach { dstSource.mkdir(it.path) }
         val scanned = mutableListOf<String>()
 
         withWifiLock(settings.keepWifiAwake) {
             coroutineScope {
                 val ticker = launch { tick(job, done) }
-                val queue = Channel<Planned>(Channel.UNLIMITED)
-                files.sortedByDescending { it.src.size }.forEach { queue.trySend(it) }
+                val queue = Channel<Int>(Channel.UNLIMITED)
+                plan.files.indices.filter { it !in plan.done }.forEach { queue.trySend(it) }
                 queue.close()
-                val workerJobs = (1..workers).map {
+                val workerJobs = (1..settings.parallelFiles.coerceIn(1, 8)).map {
                     launch(Dispatchers.IO) {
-                        for (p in queue) {
+                        for (index in queue) {
+                            val p = plan.files[index]
                             job.awaitIfPaused()
                             ensureActive()
                             job._progress.update { it.copy(current = p.src.name) }
-                            copyFile(job, p.src, p.dst, chunk, depth, done)
+                            copyFile(job, p.src, p.dst, plan.chunk, plan.depth, done, plan, settings.verifyCopies)
+                            resumeStore.markDone(plan, index)
                             filesDone.incrementAndGet()
                             job._progress.update { it.copy(filesDone = filesDone.get()) }
                             if (!p.dst.isSmb) synchronized(scanned) { scanned += p.dst.path }
@@ -338,9 +379,52 @@ class TransferManager(private val context: Context) {
         }
         job._progress.update { it.copy(bytesDone = done.get(), current = "") }
 
-        for (item in toDeleteAfter) Graph.source(item.location).delete(item.location.path)
-        val scan = scanned + movedByRename.filter { !it.location.isSmb }.map { it.location.path }
-        if (scan.isNotEmpty()) MediaScannerConnection.scanFile(context, scan.toTypedArray(), null, null)
+        for (item in plan.deleteAfter) Graph.source(item.location).let { if (it.stat(item.location.path) != null) it.delete(item.location.path) }
+        job.plan = null
+        resumeStore.delete(plan.id)
+        if (scanned.isNotEmpty()) MediaScannerConnection.scanFile(context, scanned.toTypedArray(), null, null)
+    }
+
+    /** Carries on with a failed, cancelled or interrupted copy where it stopped. */
+    fun continueJob(id: Int): TransferJob? {
+        val old = _jobs.value.firstOrNull { it.id == id && it.canContinue } ?: return null
+        val plan = old.plan ?: return null
+        _jobs.update { list -> list - old }
+        plan.resuming = true
+        return enqueue(old.kind, plan.items, plan.destination, old.targetLabel, plan) { job -> runPlan(job, plan) }
+    }
+
+    /** Gives up on an unfinished copy: removes its partial files and forgets it. */
+    fun discard(id: Int) {
+        val job = _jobs.value.firstOrNull { it.id == id && !it.progress.value.isActive } ?: return
+        _jobs.update { it - job }
+        job.plan?.let { discardPlan(it) }
+    }
+
+    private fun discardPlan(plan: CopyPlan) {
+        resumeStore.delete(plan.id)
+        scope.launch {
+            plan.files.forEachIndexed { i, f ->
+                if (i in plan.done || f.src.size < RESUME_MIN) return@forEachIndexed
+                val part = CopyPlan.partOf(f.dst)
+                runCatching { Graph.source(part).let { if (it.stat(part.path) != null) it.delete(part.path) } }
+            }
+        }
+    }
+
+    /** Copies that were running when the app was closed or killed show up again and can be continued. */
+    private fun restoreInterrupted() {
+        for (plan in resumeStore.load()) {
+            if (System.currentTimeMillis() - plan.createdAt > RESUME_DAYS * 24 * 3600_000L) {
+                discardPlan(plan)
+                continue
+            }
+            val job = TransferJob(ids.getAndIncrement(), if (plan.move) JobKind.MOVE else JobKind.COPY, plan.items, plan.destination, plan.destination.name.ifEmpty { "/" })
+            job.plan = plan
+            val now = System.currentTimeMillis()
+            job._progress.value = JobProgress(state = JobState.FAILED, error = context.getString(app.pyxis.files.R.string.transfer_interrupted), startedAt = now, finishedAt = now)
+            _jobs.update { it + job }
+        }
     }
 
     private suspend fun plan(src: FileSource, item: FileItem, target: Location, files: MutableList<Planned>, dirs: MutableList<Location>) {
@@ -387,37 +471,105 @@ class TransferManager(private val context: Context) {
         }
     }
 
-    /** Copies one file using the fastest path available for the pair of sources. */
-    private suspend fun copyFile(job: TransferJob, src: FileItem, dst: Location, chunk: Int, depth: Int, done: AtomicLong) {
-        val srcSource = Graph.source(src.location)
+    /**
+     * Copies one file. Larger files of a [plan] go to a partial file first, which is kept when the
+     * copy stops and continued later. Short connection problems are retried a few times.
+     */
+    private suspend fun copyFile(
+        job: TransferJob, src: FileItem, dst: Location, chunk: Int, depth: Int, done: AtomicLong,
+        plan: CopyPlan? = null, verify: Boolean = false,
+    ) {
         val dstSource = Graph.source(dst)
-        val ctx = coroutineContext
-        try {
-            when {
-                srcSource is LocalSource && dstSource is LocalSource -> {
-                    srcSource.fastCopy(src.location.path, dst.path, { done.addAndGet(it) }, { job.awaitIfPaused(); !ctx.isActive })
-                    return
+        val target = if (plan != null && src.size >= RESUME_MIN) CopyPlan.partOf(dst) else dst
+        val partial = target != dst
+        var counted = 0L
+        var attempt = 0
+        while (true) {
+            try {
+                var start = 0L
+                if (partial && (plan!!.resuming || attempt > 0)) {
+                    // Only continue if the source is still the same file.
+                    val now = Graph.source(src.location).stat(src.location.path)
+                    val part = dstSource.stat(target.path)
+                    if (now != null && part != null && now.size == src.size && now.lastModified == src.lastModified) {
+                        start = CopyPlan.resumeOffset(part.size, src.size, chunk.toLong() * depth)
+                    }
                 }
-                srcSource is SmbSource && srcSource === dstSource && srcSource.serverSideCopy(src.location.path, dst.path) -> {
-                    done.addAndGet(src.size)
-                    return
+                done.addAndGet(start - counted)
+                if (attempt == 0 && start > 0) job._progress.update { it.copy(bytesSkipped = it.bytesSkipped + start) }
+                counted = start
+                copyData(job, src, target, chunk, depth, start) { counted += it; done.addAndGet(it) }
+                if (verify) {
+                    job._progress.update { it.copy(current = context.getString(app.pyxis.files.R.string.verifying, src.name)) }
+                    if (!sameContent(job, src.location, target, chunk, depth)) {
+                        withContext(kotlinx.coroutines.NonCancellable) { runCatching { dstSource.delete(target.path) } }
+                        throw app.pyxis.files.core.FileOperationException(context.getString(app.pyxis.files.R.string.verify_failed, src.name))
+                    }
                 }
-            }
-            val reader = srcSource.openReader(src.location.path, chunk, depth)
-            reader.use {
-                dstSource.openWriter(dst.path, reader.size, chunk, depth).use { writer ->
-                    pump(reader, writer, { job.awaitIfPaused(); ctx.isActive }) { done.addAndGet(it) }
+                if (partial) dstSource.replace(target.path, dst.path)
+                when (dstSource) {
+                    is LocalSource -> File(dst.path).setLastModified(src.lastModified)
+                    is SmbSource -> if (src.lastModified > 0) dstSource.setLastModified(dst.path, src.lastModified)
                 }
+                return
+            } catch (e: Throwable) {
+                // Partial files are kept to continue later; anything else must not be left half-written.
+                if (!partial) withContext(kotlinx.coroutines.NonCancellable) { runCatching { dstSource.delete(dst.path) } }
+                if (!isConnectionProblem(e) || attempt >= RETRY_DELAYS.size || !coroutineContext.isActive) throw e
+                job._progress.update { it.copy(current = context.getString(app.pyxis.files.R.string.reconnecting)) }
+                delay(RETRY_DELAYS[attempt++])
+                job._progress.update { it.copy(current = src.name) }
             }
-            when (dstSource) {
-                is LocalSource -> File(dst.path).setLastModified(src.lastModified)
-                is SmbSource -> if (src.lastModified > 0) dstSource.setLastModified(dst.path, src.lastModified)
-            }
-        } catch (e: Throwable) {
-            // Never leave half-written files behind.
-            withContext(kotlinx.coroutines.NonCancellable) { runCatching { dstSource.delete(dst.path) } }
-            throw e
         }
+    }
+
+    /** Moves the bytes from [start] on, using the fastest path available for the pair of sources. */
+    private suspend fun copyData(job: TransferJob, src: FileItem, target: Location, chunk: Int, depth: Int, start: Long, onBytes: (Long) -> Unit) {
+        val srcSource = Graph.source(src.location)
+        val dstSource = Graph.source(target)
+        val ctx = coroutineContext
+        when {
+            srcSource is LocalSource && dstSource is LocalSource -> {
+                srcSource.fastCopy(src.location.path, target.path, start, onBytes) { job.awaitIfPaused(); !ctx.isActive }
+                return
+            }
+            start == 0L && srcSource is SmbSource && srcSource === dstSource && srcSource.serverSideCopy(src.location.path, target.path) -> {
+                onBytes(src.size)
+                return
+            }
+        }
+        srcSource.openReader(src.location.path, chunk, depth, start).use { reader ->
+            // A pre-allocated file has its final size from the start, which would hide how far a partial copy got.
+            val expected = if (target.name.endsWith(".pyxis-part")) 0 else reader.size
+            dstSource.openWriter(target.path, expected, chunk, depth, start).use { writer ->
+                pump(reader, writer, { job.awaitIfPaused(); ctx.isActive }, onBytes)
+            }
+        }
+    }
+
+    /** Reads both files completely and compares their SHA-256 checksums. */
+    private suspend fun sameContent(job: TransferJob, a: Location, b: Location, chunk: Int, depth: Int): Boolean {
+        val ctx = coroutineContext
+        fun hash(l: Location): ByteArray {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            Graph.source(l).openReader(l.path, chunk, depth).use { reader ->
+                while (true) {
+                    job.awaitIfPaused()
+                    ctx.ensureActive()
+                    val c = reader.read() ?: break
+                    md.update(c.data, 0, c.length)
+                    reader.recycle(c)
+                }
+            }
+            return md.digest()
+        }
+        return hash(a).contentEquals(hash(b))
+    }
+
+    private fun isConnectionProblem(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any {
+        it is com.hierynomus.smbj.common.SMBRuntimeException || it is com.hierynomus.protocol.transport.TransportException ||
+            it is java.net.SocketException || it is java.net.SocketTimeoutException || it is java.net.UnknownHostException ||
+            it is java.util.concurrent.TimeoutException
     }
 
     private inline fun <T> withWifiLock(enabled: Boolean, block: () -> T): T {
@@ -657,49 +809,154 @@ class TransferManager(private val context: Context) {
             MediaScannerConnection.scanFile(context, arrayOf(out.path), null, null)
         }
 
-    fun extract(archive: FileItem, destination: Location): TransferJob =
-        enqueue(JobKind.EXTRACT, listOf(archive), destination, destination.name) { job ->
-            val root = File(destination.path).canonicalFile
-            job._progress.update { it.copy(bytesTotal = archive.size) }
-            var read = 0L
-            ZipInputStream(Graph.source(archive.location).openInputStream(archive.location.path).buffered(1 shl 16)).use { zis ->
-                var count = 0
-                while (true) {
-                    job.awaitResumed()
-                    coroutineContext.ensureActive()
-                    val entry = zis.nextEntry ?: break
-                    val out = File(root, entry.name).canonicalFile
-                    // Zip-slip protection: never write outside the target folder.
-                    if (!out.path.startsWith(root.path + File.separator) && out != root) continue
-                    if (entry.isDirectory) out.mkdirs() else {
-                        out.parentFile?.mkdirs()
-                        out.outputStream().buffered(1 shl 16).use { os ->
-                            val buf = ByteArray(1 shl 16)
-                            while (true) {
-                                job.awaitIfPaused()
-                                coroutineContext.ensureActive()
-                                val n = zis.read(buf)
-                                if (n < 0) break
-                                os.write(buf, 0, n)
-                                read += n
+    /**
+     * Unpacks an archive (ZIP, 7z, RAR, TAR) into [destination], on the device or on a network share.
+     * [selected] are paths inside the archive, empty means everything; [base] is the folder they were
+     * picked in and is left out of the result.
+     */
+    fun extract(
+        archive: FileItem, destination: Location, password: String? = null, selected: Set<String> = emptySet(), base: String = "",
+    ): TransferJob = enqueue(JobKind.EXTRACT, listOf(archive), destination.parent, destination.name) { job ->
+        val dst = Graph.source(destination)
+        val settings = Graph.settings.value
+        val chunk = settings.smbChunkKb.coerceIn(64, 8192) * 1024
+        val depth = settings.smbPipeline.coerceIn(1, 16)
+        val root = if (selected.isEmpty() && dst.stat(destination.path) != null) uniqueName(dst, destination.parent!!, destination.name) else destination
+        job._progress.update { it.copy(bytesTotal = archive.size) }
+        dst.mkdir(root.path)
+        val made = HashSet<String>().apply { add(root.path) }
+        suspend fun mkdir(l: Location) { if (made.add(l.path)) dst.mkdir(l.path) }
+        val done = AtomicLong(0)
+        var count = 0
+        try {
+            withWifiLock(settings.keepWifiAwake) {
+                coroutineScope {
+                    val ticker = launch { tick(job, done) }
+                    app.pyxis.files.archive.ArchiveReader(Graph.source(archive.location).openRandom(archive.location.path), archive.name, password).use { reader ->
+                        while (true) {
+                            job.awaitResumed()
+                            coroutineContext.ensureActive()
+                            val entry = reader.nextItem() ?: break
+                            done.set(minOf(reader.bytesRead, archive.size))
+                            if (!app.pyxis.files.archive.ArchivePaths.isSelected(entry.path, selected)) continue
+                            val relative = if (base.isEmpty()) entry.path else entry.path.removePrefix("$base/")
+                            var target = relative.split('/').fold(root) { l, part -> l.child(part) }
+                            if (entry.isDirectory) {
+                                mkdir(target)
+                                continue
                             }
+                            mkdir(target.parent!!)
+                            // Picked files go into an existing folder: never overwrite what is already there.
+                            if (selected.isNotEmpty() && dst.stat(target.path) != null) target = uniqueName(dst, target.parent!!, target.name)
+                            job._progress.update { it.copy(filesDone = count, current = entry.name) }
+                            try {
+                                writeStream(job, reader.content(), dst, target, chunk, depth) { done.set(minOf(reader.bytesRead, archive.size)) }
+                            } catch (e: Throwable) {
+                                withContext(kotlinx.coroutines.NonCancellable) { runCatching { dst.delete(target.path) } }
+                                throw e
+                            }
+                            if (entry.lastModified > 0) when (dst) {
+                                is LocalSource -> File(target.path).setLastModified(entry.lastModified)
+                                is SmbSource -> dst.setLastModified(target.path, entry.lastModified)
+                            }
+                            count++
                         }
-                        if (entry.time > 0) out.setLastModified(entry.time)
                     }
-                    count++
-                    job._progress.update { it.copy(filesDone = count, current = entry.name, bytesDone = minOf(read, archive.size)) }
+                    ticker.cancel()
                 }
             }
-            MediaScannerConnection.scanFile(context, arrayOf(root.path), null, null)
+        } catch (e: app.pyxis.files.archive.PasswordNeededException) {
+            throw app.pyxis.files.core.FileOperationException(context.getString(app.pyxis.files.R.string.archive_wrong_password), e)
+        } catch (e: app.pyxis.files.archive.UnsupportedPasswordException) {
+            throw app.pyxis.files.core.FileOperationException(context.getString(app.pyxis.files.R.string.archive_password_unsupported), e)
         }
+        job._progress.update { it.copy(filesDone = count, bytesDone = archive.size, current = "") }
+        if (!root.isSmb) MediaScannerConnection.scanFile(context, arrayOf(root.path), null, null)
+    }
+
+    private suspend fun writeStream(
+        job: TransferJob, input: java.io.InputStream, dst: FileSource, target: Location, chunk: Int, depth: Int, onProgress: () -> Unit,
+    ) {
+        dst.openWriter(target.path, 0, chunk, depth).use { writer ->
+            var offset = 0L
+            while (true) {
+                job.awaitIfPaused()
+                coroutineContext.ensureActive()
+                val buf = ByteArray(chunk)
+                var n = 0
+                while (n < buf.size) {
+                    val read = input.read(buf, n, buf.size - n)
+                    if (read < 0) break
+                    n += read
+                }
+                if (n > 0) writer.write(app.pyxis.files.core.Chunk(buf, n, offset)) {}
+                offset += n
+                onProgress()
+                if (n < buf.size) break
+            }
+            writer.finish()
+        }
+    }
+
+    // ---------------------------------------------------------------- rename several files
+
+    fun renameAll(entries: List<app.pyxis.files.core.BatchRename.Entry>): TransferJob {
+        val todo = entries.filter { it.changed }
+        return enqueue(JobKind.RENAME, todo.map { it.item }, todo.firstOrNull()?.item?.location?.parent, "") { job ->
+            job._progress.update { it.copy(filesTotal = todo.size) }
+            val detour = app.pyxis.files.core.BatchRename.needsDetour(todo)
+            val current = HashMap<FileItem, String>()
+            val changed = mutableListOf<String>()
+            val moved = HashMap<Location, Location>()
+            try {
+                todo.filter { it.item in detour }.forEachIndexed { i, e ->
+                    current[e.item] = Graph.source(e.item.location).rename(e.item.location.path, ".pyxis-rename-$i-${e.item.name}")
+                }
+                todo.forEachIndexed { i, e ->
+                    job.awaitResumed()
+                    coroutineContext.ensureActive()
+                    job._progress.update { it.copy(current = e.item.name) }
+                    val source = Graph.source(e.item.location)
+                    val path = source.rename(current[e.item] ?: e.item.location.path, e.newName)
+                    current.remove(e.item)
+                    moved[e.item.location] = e.item.location.copy(path = path)
+                    if (!e.item.location.isSmb) { changed += e.item.location.path; changed += path }
+                    job._progress.update { it.copy(filesDone = i + 1) }
+                }
+            } finally {
+                Graph.settings.renamed(moved)
+                // Stopped halfway: nothing may be left under a temporary name.
+                withContext(kotlinx.coroutines.NonCancellable) {
+                    current.forEach { (item, path) ->
+                        val source = Graph.source(item.location)
+                        runCatching { source.rename(path, item.name) }.onFailure {
+                            runCatching { source.rename(path, uniqueName(source, item.location.parent!!, item.name).name) }
+                        }
+                    }
+                    if (changed.isNotEmpty()) MediaScannerConnection.scanFile(context, changed.toTypedArray(), null, null)
+                }
+            }
+            job._progress.update { it.copy(current = "") }
+        }
+    }
 
     // ---------------------------------------------------------------- open from network
 
     /** Downloads a network file into the cache so other apps can open it. */
-    fun downloadForOpen(item: FileItem): TransferJob {
+    private fun openCache(item: FileItem): File {
         val dir = File(context.cacheDir, "open/" + item.location.sourceId.hashCode().toUInt().toString(16) +
             "/" + item.location.path.substringBeforeLast('/').hashCode().toUInt().toString(16))
-        val target = File(dir, item.name)
+        return File(dir, item.name)
+    }
+
+    /** Drops the cached download of a network file that was changed. */
+    fun forgetDownload(item: FileItem) {
+        openCache(item).delete()
+    }
+
+    fun downloadForOpen(item: FileItem): TransferJob {
+        val target = openCache(item)
+        val dir = target.parentFile!!
         return enqueue(JobKind.OPEN, listOf(item), Location.local(dir.path), item.name) { job ->
             if (target.exists() && target.length() == item.size && target.lastModified() >= item.lastModified) {
                 job.result.complete(target)

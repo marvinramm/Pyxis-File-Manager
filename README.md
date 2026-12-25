@@ -10,7 +10,7 @@
 
 <p align="center">
   A <b>fast, modern file manager for Android</b> with first-class <b>SMB network shares</b>.<br>
-  Pipelined SMB transfers, a fully customizable Material&nbsp;3 design, and a ~3&nbsp;MB APK.
+  Pipelined SMB transfers, a fully customizable Material&nbsp;3 design, and a ~7&nbsp;MB APK.
 </p>
 
 <p align="center">
@@ -71,9 +71,12 @@
 - 🗂️ **Categories**: images, videos, audio, documents, apps (APKs), archives, large and recent files. Images, videos & co. are **grouped by folder** like albums (switchable to a flat list).
 - ⚡ **Quick access** to phone storage, Downloads, Camera and Trash; **bookmarks** for your favorite folders (local or network).
 - ✂️ **Copy, move, rename, delete, share, "open with"**, multi-select, select all, conflict handling (*keep both*, *replace*, *skip*).
-- 🗜️ **ZIP** compress and extract (with zip-slip protection).
+- ✏️ **Rename several files at once**: search and replace, numbering or date taken, with a preview.
+- 🗜️ **Archives**: look into **ZIP, 7z, RAR (4 and 5) and TAR**, open single files, unpack everything or a selection (with zip-slip protection). ZIP also with password. Create ZIP files.
+- 📝 **Text editor** for text and code files up to 512 KB. Keeps encoding and line ends.
 - 🔎 **Search**: live filter in the current folder, or a recursive search through all subfolders, including on network shares.
-- 🖼️ **Thumbnails** for images, videos, album art and APK icons, and a **built-in image viewer** with pinch-to-zoom and swipe.
+- 🖼️ **Thumbnails** for images, videos, album art and APK icons, and a **built-in image viewer** with full resolution when zooming, favorites and lossless rotation of JPEG photos.
+- 🎬 **Video and music player** with subtitles, audio tracks, speed and background playback. Which formats play depends on the decoders of your phone.
 - 📋 **Properties** with recursive folder size, file count and **checksums** (MD5, SHA-1, SHA-256).
 - 🔗 **Copy path**, **new folder**, **new text file**.
 - 📥 **"Save with Pyxis" in the share menu**: share anything from another app (photos, PDFs, links, text) and save it into any folder, by default Downloads, or directly onto your NAS.
@@ -84,13 +87,15 @@
 - 📡 **Network scan** finds SMB servers in your Wi-Fi, including their NetBIOS names.
 - 📂 **Share list** of the whole server, or pin one share directly.
 - 🔐 **SMB 3 encryption** per server, passwords stored encrypted with the Android Keystore.
-- ▶️ **Stream videos and music** directly from the NAS into VLC, MX Player or any other player, with seeking. No download needed.
+- ▶️ **Play videos and music** directly from the NAS, in the built-in player or in VLC, MX Player and others, with seeking. No download needed.
+- ⏯️ **Transfers continue** after a lost connection, a cancellation or when the app was closed (files from 8 MB). Optional **checksum comparison** of every copy.
+- ⏰ **Wake on LAN** wakes a sleeping PC or NAS in the same network.
 - 🔁 Transfers in **every direction**: phone ↔ NAS, NAS ↔ NAS, between two servers.
 - 🧪 **Connection test** in the server dialog shows the available shares or the exact error.
 
 **Modern & light**
 - 🎨 Material 3 with **dynamic color**, **any accent color**, light/dark/system, **pure black** for OLED, three corner styles, two list densities, list or grid. See [Customizing the design](#customizing-the-design).
-- 📦 **About 3 MB** APK: no ads, no trackers, no analytics, no Google Play Services.
+- 📦 **About 7 MB** APK: no ads, no trackers, no analytics, no Google Play Services.
 - 🔔 Transfers keep running in the background. The **status bar notification** shows progress, **live speed** and remaining time (*Cancel all* included), and a short summary when a transfer is done.
 
 ## Why it's fast
@@ -107,7 +112,6 @@ SMB performance on phones is usually limited by **round-trips**, not by bandwidt
 | **Connection reuse** | One authenticated session per server; shares stay connected while you browse. |
 | **Tuned sockets** | 4 MB TCP buffers for proper window scaling, no Nagle delay. |
 | **Wi-Fi lock** | Keeps the Wi-Fi radio out of power-save mode while a transfer runs (can be switched off). |
-| **Pre-allocation** | Downloaded files are allocated at full size up front, which avoids fragmentation on large files. |
 
 All of these can be tuned under *Settings → Network & speed*.
 
@@ -161,7 +165,7 @@ Requires **Android 8.0 or newer**.
 
 ### Streaming
 
-Videos and music on a share open in your player app right away. Pyxis serves the file on `127.0.0.1` (only reachable from your own phone, every link has a random token) and supports seeking. Other file types are downloaded to a temporary cache first and then opened.
+Videos and music on a share play in Pyxis right away. For **Open with** (or if the built-in player is switched off in the settings), Pyxis serves the file on `127.0.0.1` (only reachable from your own phone, every link has a random token) and supports seeking. Other file types are downloaded to a temporary cache first and then opened.
 
 ### Tips for the best speed
 
@@ -193,7 +197,7 @@ Pyxis has **no analytics, no ads and no tracking**. It connects to the servers y
 |---|---|
 | All files access (`MANAGE_EXTERNAL_STORAGE`) | A file manager needs to see and change all files. Android 10 and older: storage permission. |
 | Internet, network & Wi-Fi state | Connect to SMB servers, scan the local network |
-| Wake lock, foreground service, notifications | Keep transfers running in the background and show their progress |
+| Wake lock, foreground service, notifications | Keep transfers and music running in the background and show their progress |
 | Install packages | Install APK files you open in Pyxis |
 | Usage access (optional, granted in system settings) | Read how much space each app, its data and cache use for the storage analysis. Pyxis reads storage sizes only. |
 | Query all packages | List all installed apps in the storage analysis |
@@ -213,6 +217,12 @@ Your user only has read access to that share. Change the permissions on the serv
 
 **The scan doesn't find my server**
 The scan checks the local /24 network of your Wi-Fi. Servers in other subnets or behind VPNs have to be added by address.
+
+**A video has no sound or doesn't play**
+Pyxis uses the decoders of your phone; some formats such as DTS are missing on many devices. ↗ in the player opens the file in another app like VLC.
+
+**Wake on LAN does nothing**
+It has to be switched on in the BIOS/UEFI and in the network settings of the computer, and usually needs a network cable. It doesn't work over a VPN.
 
 **Transfers stop when the screen is off**
 Disable battery optimization for Pyxis (*Settings → Apps → Pyxis → Battery → Unrestricted*). See [dontkillmyapp.com](https://dontkillmyapp.com) for your phone brand.
@@ -255,7 +265,7 @@ PYXIS_SMB_HOST=192.168.1.10 ./gradlew testDebugUnitTest --tests '*SmbIntegration
 PYXIS_SCREENSHOTS=1 ./gradlew testDebugUnitTest --tests '*ScreenshotRenderer*'
 ```
 
-**Stack:** Kotlin, Jetpack Compose + Material 3, coroutines, [smbj](https://github.com/hierynomus/smbj) for SMB 2/3. No DI framework, no image library, no navigation library – that's how the APK stays at ~3 MB.
+**Stack:** Kotlin, Jetpack Compose + Material 3, coroutines, [smbj](https://github.com/hierynomus/smbj) for SMB 2/3. [Media3](https://github.com/androidx/media) plays media, [libarchive](https://github.com/zhanghai/libarchive-android) reads archives. No DI framework, no image library, no navigation library – that's how the APK stays small.
 
 | Path | Purpose |
 |---|---|
@@ -265,7 +275,8 @@ PYXIS_SCREENSHOTS=1 ./gradlew testDebugUnitTest --tests '*ScreenshotRenderer*'
 | `smb/ShareEnum.kt` | Minimal DCE/RPC client (SRVSVC `NetrShareEnum`) to list shares |
 | `smb/NetworkScanner.kt` | Port-445 sweep plus NetBIOS name lookup |
 | `smb/SmbStreamServer.kt` | Local HTTP server with Range support for streaming |
-| `transfer/` | Job queue (copy, move, delete, zip), foreground service, Wi-Fi lock |
+| `transfer/` | Job queue (copy, move, delete, archives), continuing unfinished copies, foreground service, Wi-Fi lock |
+| `archive/`, `player/` | Reading archives with libarchive, playback service with Media3 |
 | `ui/` | Compose screens: home, browser, servers, transfers, settings, viewer |
 | `ui/theme/Theme.kt` | Color scheme generation from any seed color, shapes, typography |
 
@@ -307,7 +318,7 @@ Licenses like MIT, Apache or GPL (OSI "open source") always allow commercial use
 
 ### Third-party components
 
-[smbj](https://github.com/hierynomus/smbj) (Apache 2.0), [Bouncy Castle](https://www.bouncycastle.org/) (MIT), AndroidX / Jetpack Compose (Apache 2.0), Kotlin (Apache 2.0). Their licenses apply to those components.
+[smbj](https://github.com/hierynomus/smbj) (Apache 2.0), [Bouncy Castle](https://www.bouncycastle.org/) (MIT), [libarchive](https://www.libarchive.org/) (BSD), AndroidX / Jetpack Compose / Media3 (Apache 2.0), Kotlin (Apache 2.0). Their licenses apply to those components.
 
 Copyright © 2026 Marvin Ramm
 

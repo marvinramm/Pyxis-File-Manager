@@ -25,7 +25,18 @@ sealed class Screen {
         override fun dispose() = state.dispose()
     }
 
-    class Viewer(val images: List<FileItem>, val start: Int) : Screen()
+    class Viewer(val images: List<FileItem>, val start: Int, val readOnly: Boolean = false) : Screen()
+
+    class Editor(val item: FileItem, val readOnly: Boolean = false) : Screen()
+
+    /** [items] is null to show what is already playing. [siblings] may contain subtitle files. */
+    class Player(val items: List<FileItem>?, val start: Int = 0, val siblings: List<FileItem> = emptyList()) : Screen()
+
+    /** Files are unpacked into a folder below [extractTo]. */
+    class ArchiveView(item: FileItem, val extractTo: Location) : Screen() {
+        val state = app.pyxis.files.ui.archive.ArchiveState(item, extractTo)
+        override fun dispose() = state.dispose()
+    }
 
     data object Trash : Screen()
 

@@ -4,6 +4,23 @@ All notable changes to Pyxis are documented here. The format is based on [Keep a
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-25
+
+### Added
+- **Archives:** tap a ZIP, 7z, RAR (4 and 5) or TAR archive to look inside, open single files, and unpack everything or just a selection. Works on network shares too, and with password-protected ZIP files. Password-protected RAR and 7z archives are not supported.
+- **Video and music player:** plays files from the device and from network shares, with seeking, playback speed, audio tracks and subtitles, including `.srt`, `.vtt` and `.ass` files next to the video. Plays the whole folder; music goes on in the background with controls in the notification. "Open with" still hands the file to VLC or any other player.
+- **Continue transfers:** copying and moving survives a lost connection. Pyxis tries again by itself; after a longer break, a cancellation or when the app was closed, ▶ in Transfers carries on where it stopped (for files from 8 MB, up to 7 days).
+- **Verify copies** (Settings → Files, off by default): reads original and copy again and compares SHA-256 checksums before a move deletes the original.
+- **Text editor** for text and code files up to 512 KB, on the device and on network shares. Keeps encoding and line ends, and warns if somebody else changed the file in the meantime.
+- **Rename several files at once:** search and replace, numbering, or date taken, with a preview of every new name.
+- **Image viewer:** full resolution when zooming in, delete, info and favorites. **Rotate and save** turns JPEG photos without any quality loss.
+- **Favorites** for photos, listed on the home screen.
+- **Wake on LAN:** enter the MAC address of a server and wake it with ⋮ → "Wake up" on the home screen.
+
+### Changed
+- The APK grew from about 3 MB to about 7 MB because of the player and the archive formats. The player, the text editor and the image viewer can be switched off in the settings.
+- Unpacking never overwrites existing files any more; a second run creates a new folder.
+
 ## [1.7.2] - 2026-12-25
 
 ### Fixed
@@ -114,7 +131,8 @@ First release.
 - Adaptive app icon with themed-icon support.
 - Available in English, German, French, Spanish, Italian, Dutch, Portuguese and Polish; follows the system language with English as fallback, per-app language on Android 13+.
 
-[Unreleased]: ../../compare/v1.7.2...HEAD
+[Unreleased]: ../../compare/v1.8.0...HEAD
+[1.8.0]: ../../releases/tag/v1.8.0
 [1.7.2]: ../../releases/tag/v1.7.2
 [1.7.1]: ../../releases/tag/v1.7.1
 [1.7.0]: ../../releases/tag/v1.7.0

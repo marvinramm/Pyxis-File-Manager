@@ -25,6 +25,14 @@ interface ChunkWriter : Closeable {
     fun finish()
 }
 
+/** Reads any part of a file, e.g. for archives, media playback and zooming into photos. Not thread safe. */
+interface RandomReader : Closeable {
+    val size: Long
+
+    /** Reads up to [length] bytes at [position] into [buffer]; returns the number read or -1 at the end. */
+    fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int
+}
+
 interface FileSource {
     val id: String
 
@@ -37,8 +45,14 @@ interface FileSource {
     /** Moves within this source. Returns false if not possible (then copy + delete is used). */
     suspend fun move(from: String, to: String): Boolean
 
-    fun openReader(path: String, chunkSize: Int, depth: Int): ChunkReader
-    fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int): ChunkWriter
+    /** Moves within this source and overwrites an existing file at [to]. */
+    suspend fun replace(from: String, to: String)
+
+    fun openReader(path: String, chunkSize: Int, depth: Int, start: Long = 0): ChunkReader
+
+    /** With [resumeAt] > 0 an existing file is continued at that position instead of starting over. */
+    fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int, resumeAt: Long = 0): ChunkWriter
+    fun openRandom(path: String): RandomReader
     fun openInputStream(path: String): InputStream
 
     /** Free/total bytes, or null if unknown. */

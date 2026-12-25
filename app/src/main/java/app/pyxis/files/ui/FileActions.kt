@@ -27,13 +27,13 @@ object FileActions {
     }
 
     /** Streams a network media file to a player app through the local HTTP bridge. */
-    fun stream(context: Context, item: FileItem) {
+    fun stream(context: Context, item: FileItem, choose: Boolean = false) {
         val url = Graph.streamServer.urlFor(item)
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(Uri.parse(url), item.mimeType)
             .putExtra("title", item.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        start(context, intent)
+        start(context, if (choose) Intent.createChooser(intent, context.getString(R.string.open_with)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
     }
 
     fun canStream(item: FileItem) = item.location.isSmb && (item.type == FileType.VIDEO || item.type == FileType.AUDIO)

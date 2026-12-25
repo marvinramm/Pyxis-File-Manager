@@ -116,7 +116,6 @@ import androidx.compose.ui.unit.dp
 import app.pyxis.files.Graph
 import app.pyxis.files.R
 import app.pyxis.files.core.FileItem
-import app.pyxis.files.core.FileType
 import app.pyxis.files.core.Format
 import app.pyxis.files.core.Location
 import app.pyxis.files.core.SortBy
@@ -126,7 +125,7 @@ import app.pyxis.files.transfer.ConflictPolicy
 import app.pyxis.files.ui.FileActions
 import app.pyxis.files.ui.LocalNavigator
 import app.pyxis.files.ui.LocalSnackbar
-import app.pyxis.files.ui.Screen
+import app.pyxis.files.ui.Opener
 import app.pyxis.files.ui.components.DeleteDialog
 import app.pyxis.files.ui.components.ConflictDialog
 import app.pyxis.files.ui.components.FileIcon
@@ -147,6 +146,7 @@ private sealed interface BrowserDialog {
     data class Conflict(val count: Int, val items: List<FileItem>, val move: Boolean) : BrowserDialog
     data class Properties(val items: List<FileItem>) : BrowserDialog
     data class Strip(val items: List<FileItem>) : BrowserDialog
+    data class RenameMany(val items: List<FileItem>) : BrowserDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -167,7 +167,7 @@ fun BrowserScreen(state: BrowserState) {
     val changes by Graph.transfers.changes.collectAsState()
     LaunchedEffect(changes.first) {
         val changed = changes.second
-        if (changes.first > 0 && location != null && (changed == null || changed == location)) state.refresh(silent = true)
+        if (changes.first > 0 && (location == null || changed == null || changed == location)) state.refresh(silent = true)
     }
 
     BackHandler { if (!state.back()) nav.pop() }
@@ -186,10 +186,7 @@ fun BrowserScreen(state: BrowserState) {
             item.isDirectory && state.category == null -> state.open(item.location)
             item.isDirectory && item.cover != null -> state.openGroup(item.location.path)
             item.isDirectory -> nav.openFolder(item.location)
-            item.type == FileType.IMAGE && settings.imagesInternal -> {
-                val images = visible.filter { it.type == FileType.IMAGE }
-                nav.push(Screen.Viewer(images, images.indexOf(item).coerceAtLeast(0)))
-            }
+            Opener.open(nav, item, visible) -> Unit
             !item.location.isSmb -> FileActions.openLocal(context, java.io.File(item.location.path), item.mimeType)
             FileActions.canStream(item) -> FileActions.stream(context, item)
             else -> scope.launch {
@@ -300,11 +297,14 @@ fun BrowserScreen(state: BrowserState) {
                         if (settings.confirmDelete) dialog = BrowserDialog.Delete(items)
                         else { Graph.transfers.delete(items); state.selection.clear() }
                     },
-                    onRename = { state.selection.singleOrNull()?.let { dialog = BrowserDialog.Rename(it) } },
+                    onRename = {
+                        dialog = state.selection.singleOrNull()?.let { BrowserDialog.Rename(it) }
+                            ?: BrowserDialog.RenameMany(visible.filter { it in state.selection })
+                    },
                     onCompress = { dialog = BrowserDialog.Compress(state.selection.toList()) },
                     onExtract = {
                         val zip = state.selection.single()
-                        val dest = zip.location.parent!!.child(zip.name.substringBeforeLast('.'))
+                        val dest = zip.location.parent!!.child(app.pyxis.files.archive.ArchivePaths.baseName(zip.name))
                         Graph.transfers.extract(zip, dest)
                         state.selection.clear()
                     },
@@ -313,7 +313,8 @@ fun BrowserScreen(state: BrowserState) {
                     onOpenWith = {
                         val item = state.selection.single()
                         state.selection.clear()
-                        scope.launch {
+                        if (FileActions.canStream(item)) FileActions.stream(context, item, choose = true)
+                        else scope.launch {
                             val file = if (item.location.isSmb) Graph.transfers.await(Graph.transfers.downloadForOpen(item)) else java.io.File(item.location.path)
                             FileActions.openWith(context, file, item.mimeType)
                         }
@@ -431,9 +432,18 @@ fun BrowserScreen(state: BrowserState) {
             if (name == d.item.name) return@NameDialog
             scope.launch {
                 runCatching { Graph.source(d.item.location).rename(d.item.location.path, name) }
-                    .onSuccess { state.refresh(silent = true) }
+                    .onSuccess {
+                        Graph.settings.renamed(mapOf(d.item.location to d.item.location.copy(path = it)))
+                        state.refresh(silent = true)
+                    }
                     .onFailure { snackbar.showSnackbar(it.message ?: "Error") }
             }
+        }
+        is BrowserDialog.RenameMany -> BatchRenameDialog(
+            d.items, remember(state.items) { state.items.map { it.name.lowercase() }.toSet() }, onDismiss = { dialog = null },
+        ) {
+            dialog = null
+            state.selection.clear()
         }
         is BrowserDialog.Delete -> DeleteDialog(d.items, d.permanent, onDismiss = { dialog = null }) { permanent ->
             Graph.transfers.delete(d.items, permanent)
@@ -655,7 +665,7 @@ private fun SelectionBar(
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             BarAction(Icons.Rounded.MoreVert, stringResource(R.string.more), true, Modifier.fillMaxWidth()) { more = true }
             DropdownMenu(more, onDismissRequest = { more = false }) {
-                if (single != null && !single.isShare) DropdownMenuItem(
+                if (!anyShare && (single != null || state.location != null && state.deepResults == null)) DropdownMenuItem(
                     text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
                     onClick = { more = false; onRename() },
                 )
@@ -663,7 +673,7 @@ private fun SelectionBar(
                     text = { Text(stringResource(R.string.compress)) }, leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                     onClick = { more = false; onCompress() },
                 )
-                if (single != null && local && single.extension == "zip") DropdownMenuItem(
+                if (single != null && !single.isDirectory && app.pyxis.files.archive.ArchivePaths.supports(single.extension)) DropdownMenuItem(
                     text = { Text(stringResource(R.string.extract)) }, leadingIcon = { Icon(Icons.Rounded.Unarchive, null) },
                     onClick = { more = false; onExtract() },
                 )

@@ -134,6 +134,7 @@ class TransferService : Service() {
             JobKind.COMPRESS -> R.string.job_compress
             JobKind.EXTRACT -> R.string.job_extract
             JobKind.OPEN -> R.string.job_open
+            JobKind.RENAME -> R.string.rename
             JobKind.CLEAN -> R.string.job_clean
             JobKind.ERASE -> R.string.job_erase
         }

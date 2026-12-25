@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
@@ -104,6 +106,7 @@ import app.pyxis.files.ui.components.TransfersButton
 import app.pyxis.files.ui.servers.DiscoverSheet
 import app.pyxis.files.ui.servers.ServerDialog
 import app.pyxis.files.ui.theme.TypeColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun categoryLabel(c: Category): String = stringResource(
@@ -117,6 +120,7 @@ fun categoryLabel(c: Category): String = stringResource(
         Category.ARCHIVES -> R.string.cat_archives
         Category.RECENT -> R.string.cat_recent
         Category.LARGE -> R.string.cat_large
+        Category.FAVORITES -> R.string.cat_favorites
     }
 )
 
@@ -130,6 +134,7 @@ private fun Category.icon(): ImageVector = when (this) {
     Category.ARCHIVES -> Icons.Rounded.FolderZip
     Category.RECENT -> Icons.Rounded.History
     Category.LARGE -> Icons.Rounded.Storage
+    Category.FAVORITES -> Icons.Rounded.Star
 }
 
 private fun Category.color(): Color = when (this) {
@@ -142,6 +147,7 @@ private fun Category.color(): Color = when (this) {
     Category.ARCHIVES -> TypeColors.archive
     Category.RECENT -> TypeColors.slides
     Category.LARGE -> TypeColors.code
+    Category.FAVORITES -> TypeColors.folder
 }
 
 /** Data shown on the home screen; injectable so screenshots can be rendered with sample data. */
@@ -158,6 +164,8 @@ fun HomeScreen(preview: HomeData? = null) {
     val context = LocalContext.current
     val settings by Graph.settings.state.collectAsState()
     val servers by Graph.servers.servers.collectAsState()
+    val snackbar = app.pyxis.files.ui.LocalSnackbar.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var data by remember { mutableStateOf(preview ?: HomeData(emptyList(), null, emptyList())) }
     // Bumped when a USB drive or SD card is plugged in, removed or finished checking.
     var mounts by remember { mutableIntStateOf(0) }
@@ -269,13 +277,28 @@ fun HomeScreen(preview: HomeData? = null) {
                     onOpen = { nav.openFolder(Location.smb(server.id, server.rootPath)) },
                     onEdit = { editServer = server },
                     onDelete = { deleteServer = server },
+                    onWake = app.pyxis.files.smb.WakeOnLan.parseMac(server.mac)?.let { mac ->
+                        {
+                            scope.launch {
+                                val text = runCatching { app.pyxis.files.smb.WakeOnLan.wake(context, mac) }
+                                    .fold({ context.getString(R.string.wake_sent, server.displayName) }, { it.message ?: it.javaClass.simpleName })
+                                snackbar.showSnackbar(text)
+                            }
+                        }
+                    },
                 )
             }
 
-            if (settings.bookmarks.isNotEmpty()) {
+            if (settings.bookmarks.isNotEmpty() || settings.favorites.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.bookmarks)) {} }
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (settings.favorites.isNotEmpty()) AssistChip(
+                            onClick = { nav.openCategory(Category.FAVORITES) },
+                            label = { Text(stringResource(R.string.cat_favorites)) },
+                            leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(18.dp)) },
+                            colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        )
                         settings.bookmarks.forEach { b ->
                             AssistChip(
                                 onClick = { nav.openFolder(b.location) },
@@ -619,7 +642,7 @@ private fun EmptyNetworkCard(onAdd: () -> Unit) {
 }
 
 @Composable
-private fun ServerCard(server: SmbServer, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ServerCard(server: SmbServer, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onWake: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     Card(
         onClick = onOpen,
@@ -654,6 +677,7 @@ private fun ServerCard(server: SmbServer, onOpen: () -> Unit, onEdit: () -> Unit
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                    if (onWake != null) DropdownMenuItem(text = { Text(stringResource(R.string.wake)) }, leadingIcon = { Icon(Icons.Rounded.PowerSettingsNew, null) }, onClick = { menu = false; onWake() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.remove)) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
                 }

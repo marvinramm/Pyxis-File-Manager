@@ -162,6 +162,9 @@ fun SettingsScreen() {
                         set { it.copy(useTrash = v) }
                     }
                     SwitchRow(stringResource(R.string.internal_viewer), stringResource(R.string.internal_viewer_hint), s.imagesInternal) { v -> set { it.copy(imagesInternal = v) } }
+                    SwitchRow(stringResource(R.string.internal_player), stringResource(R.string.internal_player_hint), s.mediaInternal) { v -> set { it.copy(mediaInternal = v) } }
+                    SwitchRow(stringResource(R.string.internal_editor), stringResource(R.string.internal_editor_hint), s.textInternal) { v -> set { it.copy(textInternal = v) } }
+                    SwitchRow(stringResource(R.string.verify_copies), stringResource(R.string.verify_copies_hint), s.verifyCopies) { v -> set { it.copy(verifyCopies = v) } }
                 }
             }
             item {

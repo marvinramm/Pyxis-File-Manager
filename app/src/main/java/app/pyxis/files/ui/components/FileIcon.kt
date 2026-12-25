@@ -155,6 +155,11 @@ object Thumbnails {
 
     fun cached(item: FileItem): Bitmap? = cache.get(key(item))
 
+    /** Drops the thumbnail of a picture that was changed. */
+    fun forget(item: FileItem) {
+        cache.remove(key(item))
+    }
+
     /** Pre-fills the cache (used for rendering screenshots). */
     internal fun prime(item: FileItem, bitmap: Bitmap) {
         cache.put(key(item), bitmap)
@@ -194,8 +199,10 @@ object Thumbnails {
     }
 
     /** Applies the EXIF orientation, which [BitmapFactory] ignores: cameras store photos unrotated and only note how to turn them. */
-    private fun upright(bitmap: Bitmap, readExif: () -> ExifInterface): Bitmap {
-        val exif = runCatching(readExif).getOrNull() ?: return bitmap
+    private fun upright(bitmap: Bitmap, readExif: () -> ExifInterface): Bitmap =
+        runCatching(readExif).getOrNull()?.let { upright(bitmap, it) } ?: bitmap
+
+    internal fun upright(bitmap: Bitmap, exif: ExifInterface): Bitmap {
         if (!exif.isFlipped && exif.rotationDegrees == 0) return bitmap
         val matrix = Matrix().apply {
             if (exif.isFlipped) postScale(-1f, 1f)

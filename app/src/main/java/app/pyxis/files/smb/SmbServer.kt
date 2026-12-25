@@ -31,6 +31,8 @@ data class SmbServer(
     val guest: Boolean = false,
     /** Require SMB 3 encryption (slower, for untrusted networks). */
     val encrypt: Boolean = false,
+    /** MAC address for Wake on LAN, empty if not used. */
+    val mac: String = "",
 ) {
     val displayName: String get() = name.ifBlank { host }
     val rootPath: String get() = if (share.isBlank()) "/" else "/" + share.trim('/')
@@ -64,7 +66,7 @@ class ServerStore(context: Context) {
             arr.put(JSONObject().apply {
                 put("id", s.id); put("name", s.name); put("host", s.host); put("port", s.port)
                 put("share", s.share); put("username", s.username); put("domain", s.domain)
-                put("guest", s.guest); put("encrypt", s.encrypt)
+                put("guest", s.guest); put("encrypt", s.encrypt); put("mac", s.mac)
                 put("password", if (s.password.isEmpty()) "" else SecretBox.encrypt(s.password))
             })
         }
@@ -82,7 +84,7 @@ class ServerStore(context: Context) {
                 SmbServer(
                     id = o.getString("id"), name = o.optString("name"), host = o.getString("host"),
                     port = o.optInt("port", 445), share = o.optString("share"), username = o.optString("username"),
-                    domain = o.optString("domain"), guest = o.optBoolean("guest"), encrypt = o.optBoolean("encrypt"),
+                    domain = o.optString("domain"), guest = o.optBoolean("guest"), encrypt = o.optBoolean("encrypt"), mac = o.optString("mac"),
                     password = o.optString("password").let { if (it.isEmpty()) "" else SecretBox.decrypt(it) ?: "" },
                 )
             }

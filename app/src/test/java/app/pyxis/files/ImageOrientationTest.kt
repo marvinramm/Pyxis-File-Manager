@@ -86,4 +86,37 @@ class ImageOrientationTest {
 
     @Test
     fun networkPhotosAreShownUpright() = check { Thumbnails.decodeBytes(it.readBytes(), 200) }
+
+    @Test
+    fun zoomedPartsMatchTheWholePhoto() {
+        for ((orientation, corners) in expected) {
+            val file = photo(orientation)
+            val tiles = app.pyxis.files.media.PhotoTiles.of(file.readBytes())
+            val raw = android.graphics.BitmapFactory.decodeFile(file.path)
+            val exif = ExifInterface(file.path)
+            val whole = tiles.overview(4000)!!
+            assertEquals(whole.width to whole.height, tiles.width to tiles.height)
+            val (w, h) = tiles.width / 2 to tiles.height / 2
+            val parts = listOf(0 to 0, w to 0, 0 to h, w to h).map { (x, y) ->
+                // Robolectric's region decoder returns empty pictures, so the part is cut out of the whole one here.
+                val area = tiles.storedArea(android.graphics.Rect(x, y, x + w, y + h))!!
+                Thumbnails.upright(Bitmap.createBitmap(raw, area.left, area.top, area.width(), area.height()), exif)
+            }
+            assertEquals(w to h, parts[0].width to parts[0].height)
+            assertEquals("orientation $orientation", corners, parts.map { corners(it)[0] }.joinToString(""))
+        }
+    }
+
+    @Test
+    fun rotatingFourTimesIsTheSamePhoto() {
+        val file = photo(ExifInterface.ORIENTATION_UNDEFINED)
+        val stored = android.graphics.BitmapFactory.decodeFile(file.path)
+        val seen = (1..4).map {
+            app.pyxis.files.media.PhotoRotation.rotate(file, 90)
+            corners(Thumbnails.decodeFile(file.path, 200)!!)
+        }
+        assertEquals(listOf("BRWG", "WBGR", "GWRB", "RGBW"), seen)
+        // The picture data itself was never touched.
+        assertTrue(stored.sameAs(android.graphics.BitmapFactory.decodeFile(file.path)))
+    }
 }

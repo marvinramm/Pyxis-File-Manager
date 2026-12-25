@@ -56,8 +56,13 @@ object NetworkScanner {
         Socket().use { it.connect(InetSocketAddress(a, port), 350); true }
     }.getOrDefault(false)
 
-    /** NetBIOS node status query (UDP 137) - returns the computer name, e.g. "NAS". */
-    fun netbiosName(a: InetAddress): String? = runCatching {
+    fun netbiosName(a: InetAddress): String? = nodeStatus(a)?.first
+
+    /** The MAC address a server reports about itself. Windows does; Samba usually answers with zeros. */
+    fun macAddress(a: InetAddress): ByteArray? = nodeStatus(a)?.second?.takeIf { mac -> mac.any { it != 0.toByte() } }
+
+    /** NetBIOS node status query (UDP 137) - returns the computer name, e.g. "NAS", and the MAC address. */
+    private fun nodeStatus(a: InetAddress): Pair<String?, ByteArray?>? = runCatching {
         DatagramSocket().use { sock ->
             sock.soTimeout = 500
             val q = ByteArray(50)
@@ -79,16 +84,18 @@ object NetworkScanner {
             val p = DatagramPacket(buf, buf.size)
             sock.receive(p)
             val n = buf[56].toInt() and 0xFF
+            val macAt = 57 + n * 18
+            val mac = if (macAt + 6 <= p.length) buf.copyOfRange(macAt, macAt + 6) else null
             for (i in 0 until n) {
                 val off = 57 + i * 18
                 if (off + 18 > p.length) break
                 val suffix = buf[off + 15].toInt() and 0xFF
                 val group = buf[off + 16].toInt() and 0x80 != 0
                 if (!group && (suffix == 0x00 || suffix == 0x20)) {
-                    return@use String(buf, off, 15, Charsets.US_ASCII).trim()
+                    return@use String(buf, off, 15, Charsets.US_ASCII).trim() to mac
                 }
             }
-            null
+            null to mac
         }
     }.getOrNull()
 }

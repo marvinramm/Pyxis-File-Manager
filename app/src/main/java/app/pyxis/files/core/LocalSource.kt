@@ -85,12 +85,28 @@ class LocalSource : FileSource {
         File(from).renameTo(dst)
     }
 
-    override fun openReader(path: String, chunkSize: Int, depth: Int): ChunkReader = LocalReader(File(path), chunkSize, depth)
+    override suspend fun replace(from: String, to: String) {
+        withContext(Dispatchers.IO) {
+            java.nio.file.Files.move(File(from).toPath(), File(to).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
 
-    override fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int): ChunkWriter {
+    override fun openRandom(path: String): RandomReader = object : RandomReader {
+        private val file = RandomAccessFile(path, "r")
+        override val size: Long = file.length()
+        override fun read(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+            file.seek(position)
+            return file.read(buffer, offset, length)
+        }
+        override fun close() = file.close()
+    }
+
+    override fun openReader(path: String, chunkSize: Int, depth: Int, start: Long): ChunkReader = LocalReader(File(path), chunkSize, depth, start)
+
+    override fun openWriter(path: String, expectedSize: Long, chunkSize: Int, depth: Int, resumeAt: Long): ChunkWriter {
         val f = File(path)
         f.parentFile?.mkdirs()
-        return LocalWriter(f, expectedSize)
+        return LocalWriter(f, expectedSize, resumeAt)
     }
 
     override fun openInputStream(path: String): InputStream = FileInputStream(path)
@@ -100,14 +116,15 @@ class LocalSource : FileSource {
     }
 
     /** Local → local copies use the kernel (sendfile / copy_file_range) via FileChannel.transferTo. */
-    fun fastCopy(from: String, to: String, progress: (Long) -> Unit, cancelled: () -> Boolean) {
+    fun fastCopy(from: String, to: String, start: Long = 0, progress: (Long) -> Unit, cancelled: () -> Boolean) {
         val dst = File(to)
         dst.parentFile?.mkdirs()
         FileInputStream(from).channel.use { src ->
             RandomAccessFile(dst, "rw").channel.use { out ->
-                out.truncate(0)
+                out.truncate(start)
+                out.position(start)
                 val size = src.size()
-                var pos = 0L
+                var pos = start
                 val step = 16L shl 20
                 while (pos < size) {
                     if (cancelled()) throw kotlinx.coroutines.CancellationException()
@@ -122,12 +139,12 @@ class LocalSource : FileSource {
     }
 }
 
-private class LocalReader(file: File, private val chunkSize: Int, depth: Int) : ChunkReader {
+private class LocalReader(file: File, private val chunkSize: Int, depth: Int, start: Long) : ChunkReader {
     private val channel: FileChannel = FileInputStream(file).channel
     override val size: Long = channel.size()
     private val pool = ArrayDeque<Chunk>()
     private val maxPooled = depth + 2
-    private var offset = 0L
+    private var offset = start
     private val bufSize = minOf(chunkSize.toLong(), maxOf(size, 1L)).toInt()
 
     override fun read(): Chunk? {
@@ -154,17 +171,17 @@ private class LocalReader(file: File, private val chunkSize: Int, depth: Int) : 
     override fun close() = channel.close()
 }
 
-private class LocalWriter(file: File, expectedSize: Long) : ChunkWriter {
+private class LocalWriter(file: File, expectedSize: Long, resumeAt: Long) : ChunkWriter {
     private val raf = RandomAccessFile(file, "rw")
     private val channel = raf.channel
 
     init {
-        channel.truncate(0)
+        channel.truncate(resumeAt)
         // Pre-allocating avoids fragmentation and repeated metadata updates on large files.
-        if (expectedSize > 0) runCatching { raf.setLength(expectedSize) }
+        if (expectedSize > 0 && resumeAt == 0L) runCatching { raf.setLength(expectedSize) }
     }
 
-    private var end = 0L
+    private var end = resumeAt
 
     override fun write(chunk: Chunk, onDone: (Chunk) -> Unit) {
         val bb = ByteBuffer.wrap(chunk.data, 0, chunk.length)

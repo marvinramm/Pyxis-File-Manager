@@ -74,11 +74,13 @@ import app.pyxis.files.ui.viewer.ImageViewer
 class MainActivity : ComponentActivity() {
     private val navigator = Navigator()
     private val openTransfers = mutableStateOf(false)
+    private val openPlayer = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         openTransfers.value = intent?.getBooleanExtra(EXTRA_OPEN_TRANSFERS, false) == true
+        openPlayer.value = savedInstanceState == null && intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
         setContent {
             val settings by Graph.settings.state.collectAsState()
             PyxisTheme(settings) {
@@ -89,6 +91,13 @@ class MainActivity : ComponentActivity() {
                         pending = false
                     }
                 }
+                var player by openPlayer
+                LaunchedEffect(player) {
+                    if (player) {
+                        if (navigator.current !is Screen.Player) navigator.push(Screen.Player(null))
+                        player = false
+                    }
+                }
                 AppRoot(navigator)
             }
         }
@@ -97,10 +106,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_TRANSFERS, false)) openTransfers.value = true
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) openPlayer.value = true
     }
 
     companion object {
         const val EXTRA_OPEN_TRANSFERS = "open_transfers"
+        const val EXTRA_OPEN_PLAYER = "open_player"
     }
 }
 
@@ -153,7 +164,10 @@ fun AppRoot(navigator: Navigator) {
                         Screen.Transfers -> TransfersScreen()
                         Screen.Settings -> SettingsScreen()
                         is Screen.Browser -> BrowserScreen(screen.state)
-                        is Screen.Viewer -> ImageViewer(screen.images, screen.start)
+                        is Screen.Viewer -> ImageViewer(screen.images, screen.start, screen.readOnly)
+                        is Screen.Editor -> app.pyxis.files.ui.editor.TextEditor(screen.item, screen.readOnly)
+                        is Screen.Player -> app.pyxis.files.ui.player.PlayerScreen(screen.items, screen.start, screen.siblings)
+                        is Screen.ArchiveView -> app.pyxis.files.ui.archive.ArchiveScreen(screen.state, screen.extractTo)
                         Screen.Trash -> app.pyxis.files.ui.trash.TrashScreen()
                         is Screen.Analyzer -> app.pyxis.files.ui.analyzer.AnalyzerScreen(screen.state)
                     }

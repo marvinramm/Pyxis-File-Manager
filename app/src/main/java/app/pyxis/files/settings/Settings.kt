@@ -33,6 +33,12 @@ data class AppSettings(
     /** Local deletes go to the trash (restorable for 30 days). */
     val useTrash: Boolean = true,
     val imagesInternal: Boolean = true,
+    val textInternal: Boolean = true,
+    val mediaInternal: Boolean = true,
+    /** Read every copy back and compare checksums (slower). */
+    val verifyCopies: Boolean = false,
+    /** Files marked as favorites (encoded Locations). */
+    val favorites: Set<String> = emptySet(),
     val smbThumbnails: Boolean = true,
     /** Parallel SMB read/write requests per file (pipeline depth). */
     val smbPipeline: Int = 4,
@@ -71,6 +77,28 @@ class Settings(context: Context) {
         s.copy(bookmarks = if (exists) s.bookmarks.filterNot { it.location == location } else s.bookmarks + Bookmark(location, name))
     }
 
+    fun toggleFavorite(location: Location) = update { s ->
+        val key = location.encode()
+        s.copy(favorites = if (key in s.favorites) s.favorites - key else s.favorites + key)
+    }
+
+    /**
+     * Keeps favorites and bookmarks pointing at files and folders that were renamed. All changes are
+     * applied at once, because one file may get the old name of another.
+     */
+    fun renamed(changes: Map<Location, Location>) {
+        fun source(l: Location) = changes.keys.filter { l.isSameOrInside(it) }.maxByOrNull { it.path.length }
+        fun map(l: Location) = source(l)?.let { from -> l.copy(path = changes.getValue(from).path + l.path.removePrefix(from.path)) } ?: l
+        val s = value
+        if (s.bookmarks.none { source(it.location) != null } && s.favorites.none { f -> Location.decode(f)?.let(::source) != null }) return
+        update {
+            it.copy(
+                bookmarks = it.bookmarks.map { b -> b.copy(location = map(b.location), name = changes[b.location]?.name ?: b.name) },
+                favorites = it.favorites.map { f -> Location.decode(f)?.let(::map)?.encode() ?: f }.toSet(),
+            )
+        }
+    }
+
     private fun load(): AppSettings {
         val d = AppSettings()
         return AppSettings(
@@ -91,6 +119,10 @@ class Settings(context: Context) {
             confirmDelete = prefs.getBoolean("confirmDelete", d.confirmDelete),
             useTrash = prefs.getBoolean("useTrash", d.useTrash),
             imagesInternal = prefs.getBoolean("imagesInternal", d.imagesInternal),
+            textInternal = prefs.getBoolean("textInternal", d.textInternal),
+            mediaInternal = prefs.getBoolean("mediaInternal", d.mediaInternal),
+            verifyCopies = prefs.getBoolean("verifyCopies", d.verifyCopies),
+            favorites = prefs.getStringSet("favorites", null)?.toSet() ?: emptySet(),
             smbThumbnails = prefs.getBoolean("smbThumbnails", d.smbThumbnails),
             smbPipeline = prefs.getInt("smbPipeline", d.smbPipeline),
             smbChunkKb = prefs.getInt("smbChunkKb", d.smbChunkKb),
@@ -128,6 +160,10 @@ class Settings(context: Context) {
             .putBoolean("confirmDelete", s.confirmDelete)
             .putBoolean("useTrash", s.useTrash)
             .putBoolean("imagesInternal", s.imagesInternal)
+            .putBoolean("textInternal", s.textInternal)
+            .putBoolean("mediaInternal", s.mediaInternal)
+            .putBoolean("verifyCopies", s.verifyCopies)
+            .putStringSet("favorites", s.favorites)
             .putBoolean("smbThumbnails", s.smbThumbnails)
             .putInt("smbPipeline", s.smbPipeline)
             .putInt("smbChunkKb", s.smbChunkKb)

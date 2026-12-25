@@ -71,6 +71,30 @@ class SmbIntegrationTest {
         assertTrue(smb.move("/media/pyxis-it/renamed.bin", "/media/pyxis-it/sub/deep/moved.bin"))
         assertEquals(listOf("moved.bin"), smb.list("/media/pyxis-it/sub/deep").map { it.name })
         smb.openInputStream("/media/pyxis-it/sub/deep/moved.bin").use { assertEquals(4096, it.readNBytes(4096).size) }
+
+        // Continue a partial upload and download, replace a file, read at any position
+        val bytes = src.readBytes()
+        local.openReader(src.path, 1 shl 20, 4).use { r ->
+            smb.openWriter("/media/pyxis-it/part", 0, 1 shl 20, 4).use { w -> repeat(20) { w.write(r.read()!!) {} }; w.finish() }
+        }
+        assertEquals(20L shl 20, smb.stat("/media/pyxis-it/part")!!.size)
+        local.openReader(src.path, 1 shl 20, 4, 16L shl 20).use { r ->
+            smb.openWriter("/media/pyxis-it/part", 0, 1 shl 20, 4, 16L shl 20).use { w -> pump(r, w, { true }) {} }
+        }
+        val part = File.createTempFile("part", ".back").apply { writeBytes(bytes.copyOf(5 shl 20)) }
+        smb.openReader("/media/pyxis-it/part", 1 shl 20, 4, 5L shl 20).use { r -> local.openWriter(part.path, 0, 1 shl 20, 4, 5L shl 20).use { w -> pump(r, w, { true }) {} } }
+        assertArrayEquals(sha(src), sha(part))
+        smb.replace("/media/pyxis-it/part", "/media/pyxis-it/sub/deep/moved.bin")
+        assertEquals(null, smb.stat("/media/pyxis-it/part"))
+        smb.openRandom("/media/pyxis-it/sub/deep/moved.bin").use { r ->
+            val buf = ByteArray(1000)
+            assertEquals(1000, r.read(33_333_333, buf, 0, 1000))
+            assertArrayEquals(bytes.copyOfRange(33_333_333, 33_334_333), buf)
+            pool.closeAll() // the connection is lost in between
+            assertEquals(1000, r.read(7, buf, 0, 1000))
+            assertArrayEquals(bytes.copyOfRange(7, 1007), buf)
+            assertEquals(-1, r.read(r.size, buf, 0, 1000))
+        }
         smb.delete("/media/pyxis-it")
         assertEquals(null, smb.stat("/media/pyxis-it"))
         src.delete()

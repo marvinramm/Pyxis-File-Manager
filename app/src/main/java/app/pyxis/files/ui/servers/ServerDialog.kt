@@ -62,6 +62,7 @@ import app.pyxis.files.Graph
 import app.pyxis.files.R
 import app.pyxis.files.smb.NetworkScanner
 import app.pyxis.files.smb.SmbServer
+import app.pyxis.files.smb.WakeOnLan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,6 +87,9 @@ fun ServerDialog(initial: SmbServer, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf(initial.password) }
     var domain by remember { mutableStateOf(initial.domain) }
     var encrypt by remember { mutableStateOf(initial.encrypt) }
+    var mac by remember { mutableStateOf(initial.mac) }
+    var macHint by remember { mutableStateOf<Int?>(null) }
+    val macValid = mac.isBlank() || WakeOnLan.parseMac(mac) != null
     var showPassword by remember { mutableStateOf(false) }
     var test by remember { mutableStateOf<TestResult?>(null) }
     val scope = rememberCoroutineScope()
@@ -94,9 +98,9 @@ fun ServerDialog(initial: SmbServer, onDismiss: () -> Unit) {
         name = name.trim(), host = host.trim().removePrefix("smb://").removePrefix("\\\\").trimEnd('/', '\\'),
         port = port.toIntOrNull() ?: 445, share = share.trim().trim('/', '\\'),
         guest = guest, username = if (guest) "" else user.trim(), password = if (guest) "" else password,
-        domain = domain.trim(), encrypt = encrypt,
+        domain = domain.trim(), encrypt = encrypt, mac = WakeOnLan.parseMac(mac)?.let { WakeOnLan.format(it) } ?: "",
     )
-    val valid = host.isNotBlank() && (port.toIntOrNull() ?: 0) in 1..65535
+    val valid = host.isNotBlank() && (port.toIntOrNull() ?: 0) in 1..65535 && macValid
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Scaffold(
@@ -146,6 +150,22 @@ fun ServerDialog(initial: SmbServer, onDismiss: () -> Unit) {
                     OutlinedTextField(domain, { domain = it }, label = { Text(stringResource(R.string.domain_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
                 SwitchRow(stringResource(R.string.encrypt), stringResource(R.string.encrypt_hint), encrypt) { encrypt = it }
+                OutlinedTextField(
+                    mac, { mac = it; macHint = null }, label = { Text(stringResource(R.string.mac_address)) }, placeholder = { Text("AA:BB:CC:DD:EE:FF") },
+                    supportingText = { Text(stringResource(if (!macValid) R.string.mac_invalid else macHint ?: R.string.mac_hint)) },
+                    isError = !macValid, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        TextButton(enabled = host.isNotBlank(), onClick = {
+                            scope.launch {
+                                val found = withContext(Dispatchers.IO) {
+                                    runCatching { NetworkScanner.macAddress(java.net.InetAddress.getByName(current().host)) }.getOrNull()
+                                }
+                                if (found != null) mac = WakeOnLan.format(found)
+                                macHint = if (found == null) R.string.mac_not_found else null
+                            }
+                        }) { Text(stringResource(R.string.mac_detect)) }
+                    },
+                )
 
                 OutlinedButton(
                     enabled = valid && test != TestResult.Running,

@@ -6,6 +6,7 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.MediaStore
+import app.pyxis.files.Graph
 import app.pyxis.files.core.FileItem
 import app.pyxis.files.core.FileType
 import app.pyxis.files.core.Location
@@ -13,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class Category { IMAGES, VIDEOS, AUDIO, DOCUMENTS, DOWNLOADS, APKS, ARCHIVES, RECENT, LARGE }
+enum class Category { IMAGES, VIDEOS, AUDIO, DOCUMENTS, DOWNLOADS, APKS, ARCHIVES, RECENT, LARGE, FAVORITES }
 
 enum class VolumeState { READY, READ_ONLY, CHECKING, UNREADABLE }
 
@@ -117,6 +118,7 @@ object MediaIndex {
             val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             return@withContext dir.listFiles()?.filter { it.isFile }?.map { it.toItem() }?.sortedByDescending { it.lastModified } ?: emptyList()
         }
+        if (category == Category.FAVORITES) return@withContext favorites()
         val mediaType = MediaStore.Files.FileColumns.MEDIA_TYPE
         val (selection, args, order) = when (category) {
             Category.IMAGES -> Triple("$mediaType=?", arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()), "date_modified DESC")
@@ -134,7 +136,7 @@ object MediaIndex {
                 arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_NONE.toString()), "date_modified DESC"
             )
             Category.LARGE -> Triple("${MediaStore.MediaColumns.SIZE} > ?", arrayOf((50L shl 20).toString()), "_size DESC")
-            Category.DOWNLOADS -> error("handled above")
+            Category.DOWNLOADS, Category.FAVORITES -> error("handled above")
         }
         val out = ArrayList<FileItem>()
         runCatching {
@@ -154,6 +156,20 @@ object MediaIndex {
             }
         }
         out
+    }
+
+    /** Favorites that still exist. If a server can't be reached, its files are listed without details. */
+    private suspend fun favorites(): List<FileItem> {
+        val offline = HashSet<String>()
+        return Graph.settings.value.favorites.mapNotNull { Location.decode(it) }.sortedBy { it.name.lowercase() }.mapNotNull { l ->
+            val unknown = FileItem(l, l.name, false, -1, 0)
+            if (l.sourceId in offline) return@mapNotNull unknown
+            if (l.isSmb && Graph.servers.get(l.smbServerId!!) == null) return@mapNotNull null
+            runCatching { Graph.source(l).stat(l.path) }.getOrElse {
+                offline += l.sourceId
+                unknown
+            }
+        }
     }
 
     suspend fun recent(context: Context, limit: Int = 20): List<FileItem> =

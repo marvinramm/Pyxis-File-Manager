@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Pause
@@ -109,6 +110,7 @@ private fun JobKind.icon(): ImageVector = when (this) {
     JobKind.OPEN -> Icons.Rounded.Download
     JobKind.CLEAN -> Icons.Rounded.LocationOff
     JobKind.ERASE -> Icons.Rounded.Delete
+    JobKind.RENAME -> Icons.Rounded.DriveFileRenameOutline
 }
 
 @Composable
@@ -125,6 +127,7 @@ fun JobCard(job: TransferJob) {
             JobKind.OPEN -> R.string.job_open
             JobKind.CLEAN -> R.string.job_clean
             JobKind.ERASE -> R.string.job_erase
+            JobKind.RENAME -> R.string.rename
         }
     )
     Card(
@@ -154,7 +157,7 @@ fun JobCard(job: TransferJob) {
                         style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH || job.kind == JobKind.CLEAN) verb else if (job.kind == JobKind.ERASE) "$verb: ${job.targetLabel}" else "$verb → ${job.targetLabel}",
+                        if (job.kind == JobKind.DELETE || job.kind == JobKind.TRASH || job.kind == JobKind.CLEAN || job.kind == JobKind.RENAME) verb else if (job.kind == JobKind.ERASE) "$verb: ${job.targetLabel}" else "$verb → ${job.targetLabel}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -164,6 +167,10 @@ fun JobCard(job: TransferJob) {
                     else IconButton(onClick = { Graph.transfers.pause(job.id) }) { Icon(Icons.Rounded.Pause, stringResource(R.string.pause)) }
                 }
                 if (p.isActive) IconButton(onClick = { Graph.transfers.cancel(job.id) }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
+                if (job.canContinue) {
+                    IconButton(onClick = { Graph.transfers.continueJob(job.id) }) { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.resume)) }
+                    IconButton(onClick = { Graph.transfers.discard(job.id) }) { Icon(Icons.Rounded.Delete, stringResource(R.string.discard)) }
+                }
             }
             Spacer(Modifier.height(12.dp))
             when (p.state) {
@@ -193,7 +200,7 @@ fun JobCard(job: TransferJob) {
                 JobState.DONE -> {
                     val secs = p.activeSeconds
                     Status(
-                        p.note ?: if (p.bytesTotal > 0) stringResource(R.string.done_summary, Format.size(p.bytesTotal), Format.duration(secs.toLong()), Format.speed(p.bytesTotal / secs))
+                        p.note ?: if (p.bytesTotal > 0) stringResource(R.string.done_summary, Format.size(p.bytesTotal), Format.duration(secs.toLong()), Format.speed(p.averageSpeed))
                         else stringResource(R.string.done)
                     )
                 }
